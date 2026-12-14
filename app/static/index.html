@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tatkal AI Agent</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <span class="logo"
+            ><svg aria-hidden="true">
+              <use href="icons.svg#train-front" /></svg></span
+          >Tatkal <b>AI Agent</b>
+        </div>
+        <nav>
+          <a class="active" href="#dashboard"
+            ><svg aria-hidden="true">
+              <use href="icons.svg#layout-dashboard" />
+            </svg>
+            Dashboard</a
+          ><a href="#activity"
+            ><svg aria-hidden="true"><use href="icons.svg#activity" /></svg>
+            Activity log</a
+          >
+        </nav>
+        <div class="clock">
+          <svg aria-hidden="true"><use href="icons.svg#clock-3" /></svg>
+          <span id="clock"></span> IST
+        </div>
+      </div>
+    </header>
+    <main class="wrap" id="dashboard">
+      <section class="hero">
+        <h2>
+          <svg aria-hidden="true"><use href="icons.svg#timer" /></svg> Tatkal
+          countdown
+        </h2>
+        <div id="timer">
+          <div><strong>00</strong>Days</div>
+          <i>:</i>
+          <div><strong>00</strong>Hours</div>
+          <i>:</i>
+          <div><strong>00</strong>Minutes</div>
+          <i>:</i>
+          <div><strong>00</strong>Seconds</div>
+        </div>
+        <div class="opens">
+          <svg aria-hidden="true"><use href="icons.svg#calendar-clock" /></svg>
+          <span id="opening">Calculating opening time…</span>
+        </div>
+      </section>
+      <div class="grid">
+        <section class="panel">
+          <div class="heading">
+            <h2>
+              <svg aria-hidden="true"><use href="icons.svg#route" /></svg>
+              Journey details
+            </h2>
+            <span class="badge" id="state">Draft</span>
+          </div>
+          <form id="journey">
+            <div class="pair stations">
+              <label
+                >From
+                <div class="field">
+                  <svg aria-hidden="true">
+                    <use href="icons.svg#circle-dot" /></svg
+                  ><input
+                    required
+                    name="source"
+                    maxlength="60"
+                    placeholder="Source station"
+                  /></div
+              ></label>
+              <button type="button" id="swap" aria-label="Swap stations">
+                <svg aria-hidden="true">
+                  <use href="icons.svg#arrow-right-left" />
+                </svg>
+              </button>
+              <label
+                >To
+                <div class="field">
+                  <svg aria-hidden="true"><use href="icons.svg#map-pin" /></svg
+                  ><input
+                    required
+                    name="destination"
+                    maxlength="60"
+                    placeholder="Destination station"
+                  /></div
+              ></label>
+            </div>
+            <div class="pair">
+              <label
+                >Journey date
+                <div class="field">
+                  <svg aria-hidden="true">
+                    <use href="icons.svg#calendar-days" /></svg
+                  ><input required type="date" name="journey_date" /></div
+              ></label>
+              <label
+                >Train number <small>(optional)</small>
+                <div class="field">
+                  <svg aria-hidden="true">
+                    <use href="icons.svg#train-front" /></svg
+                  ><input
+                    name="train"
+                    inputmode="numeric"
+                    pattern="[0-9]{5}"
+                    maxlength="5"
+                    placeholder="e.g. 12952"
+                  /></div
+              ></label>
+            </div>
+            <div class="pair">
+              <label
+                >Travel class
+                <div class="field">
+                  <svg aria-hidden="true"><use href="icons.svg#armchair" /></svg
+                  ><select name="travel_class">
+                    <option value="SL">SL · Sleeper</option>
+                    <option selected value="3A">3A · AC 3 Tier</option>
+                    <option value="2A">2A · AC 2 Tier</option>
+                    <option value="1A">1A · First AC</option>
+                    <option value="CC">CC · Chair Car</option></select
+                  ><svg aria-hidden="true">
+                    <use href="icons.svg#chevron-down" />
+                  </svg></div
+              ></label>
+              <label
+                >Passengers
+                <div class="field">
+                  <svg aria-hidden="true"><use href="icons.svg#users" /></svg
+                  ><select name="passengers">
+                    <option value="1">1 passenger</option>
+                    <option value="2">2 passengers</option>
+                    <option value="3">3 passengers</option>
+                    <option value="4">4 passengers</option></select
+                  ><svg aria-hidden="true">
+                    <use href="icons.svg#chevron-down" />
+                  </svg></div
+              ></label>
+            </div>
+            <details>
+              <summary>Train starts on an earlier date?</summary>
+              <label
+                >Departure from originating station<input
+                  type="date"
+                  name="origin_date"
+              /></label>
+            </details>
+            <div role="alert" id="error"></div>
+            <button class="primary">
+              <svg aria-hidden="true"><use href="icons.svg#bookmark" /></svg>
+              Save journey
+            </button>
+          </form>
+        </section>
+        <section class="panel assistant">
+          <div class="heading">
+            <h2>
+              <svg aria-hidden="true"><use href="icons.svg#sparkles" /></svg> AI
+              assistant
+            </h2>
+            <span id="mode" class="badge">Connecting</span>
+          </div>
+          <div id="messages" role="log">
+            <div class="row">
+              <span class="bot"
+                ><svg aria-hidden="true"><use href="icons.svg#bot" /></svg
+              ></span>
+              <div class="bubble">
+                Hi! I’m your Tatkal assistant. Tell me where you’re headed and
+                I’ll fill in your journey details.
+              </div>
+            </div>
+          </div>
+          <div id="ideas">
+            <small>Try asking</small>
+            <button>
+              Delhi to Mumbai tomorrow in 3A
+              <svg aria-hidden="true">
+                <use href="icons.svg#arrow-up-right" />
+              </svg>
+            </button>
+            <button>
+              Chennai to Bengaluru on Friday in CC
+              <svg aria-hidden="true">
+                <use href="icons.svg#arrow-up-right" />
+              </svg>
+            </button>
+          </div>
+          <form id="chat">
+            <input
+              aria-label="Travel request"
+              required
+              maxlength="500"
+              placeholder="Describe your journey…"
+            /><button aria-label="Send request">
+              <svg aria-hidden="true"><use href="icons.svg#send" /></svg>
+            </button>
+          </form>
+        </section>
+      </div>
+      <section id="activity" class="panel">
+        <div class="heading">
+          <h2>
+            <svg aria-hidden="true"><use href="icons.svg#activity" /></svg>
+            Activity log
+          </h2>
+          <button id="clear">Clear log</button>
+        </div>
+        <ul id="logs" aria-live="polite"></ul>
+      </section>
+      <footer>
+        <svg aria-hidden="true"><use href="icons.svg#shield-check" /></svg>
+        Planning only. Verify timings and availability on IRCTC. All bookings
+        are manual.
+      </footer>
+    </main>
+  </body>
+</html>
