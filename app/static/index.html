@@ -6,6 +6,10 @@
     <title>Tatkal AI Agent</title>
     <link rel="stylesheet" href="style.css" />
     <script defer src="app.js"></script>
+    <link rel="stylesheet" href="prep.css" />
+    <script defer src="prep.js"></script>
+    <script defer src="profiles.js"></script>
+    <script defer src="alerts.js"></script>
   </head>
   <body>
     <header>
@@ -22,6 +26,7 @@
               <use href="icons.svg#layout-dashboard" />
             </svg>
             Dashboard</a
+          ><a href="#prepare">Prepare</a><a href="#schedule">Schedule</a
           ><a href="#activity"
             ><svg aria-hidden="true"><use href="icons.svg#activity" /></svg>
             Activity log</a
@@ -72,6 +77,7 @@
                   ><input
                     required
                     name="source"
+                    list="stations"
                     maxlength="60"
                     placeholder="Source station"
                   /></div
@@ -88,6 +94,7 @@
                   ><input
                     required
                     name="destination"
+                    list="stations"
                     maxlength="60"
                     placeholder="Destination station"
                   /></div
@@ -144,8 +151,12 @@
                   </svg></div
               ></label>
             </div>
+            <div class="rail-actions">
+              <a href="#compare">Compare sample trains →</a
+              ><small id="selection"></small>
+            </div>
             <details>
-              <summary>Train starts on an earlier date?</summary>
+              <summary>Train origin date (defaults to boarding date)</summary>
               <label
                 >Departure from originating station<input
                   type="date"
@@ -205,6 +216,162 @@
           </form>
         </section>
       </div>
+      <datalist id="stations"></datalist>
+      <section id="compare" class="panel extra">
+        <div class="heading">
+          <h2>
+            <svg><use href="icons.svg#train-front" /></svg>Train comparison
+          </h2>
+          <span class="badge">Mock timetable</span>
+        </div>
+        <div class="pair">
+          <label
+            >Find by name or number<input
+              id="filter"
+              type="search"
+              placeholder="Try Sunrise or 99001"
+          /></label>
+          <label
+            >Sort matching class by<select id="order">
+              <option value="fast">Shortest duration</option>
+              <option value="morning">Morning departure</option>
+              <option value="evening">Evening departure</option>
+            </select></label
+          >
+        </div>
+        <p>
+          Fictional trains and times. No seat availability.
+          <button id="example">Try New Delhi → Mumbai Central</button>
+        </p>
+        <div id="matches" aria-live="polite">Loading sample routes…</div>
+      </section>
+      <div class="grid extra" id="prepare">
+        <section class="panel">
+          <div class="heading">
+            <h2>
+              <svg><use href="icons.svg#users" /></svg>Passengers
+            </h2>
+            <button id="lock" hidden>Lock</button>
+          </div>
+          <form id="unlock" autocomplete="off">
+            <p>
+              Profiles are encrypted in this browser. Use a unique passphrase of
+              12+ characters. It cannot be recovered. Never enter IRCTC
+              credentials.
+            </p>
+            <label
+              >Local passphrase<input
+                type="password"
+                required
+                minlength="12"
+                autocomplete="new-password"
+                id="secret"
+            /></label>
+            <button class="primary" id="access">Unlock profiles</button>
+          </form>
+          <div id="private" hidden>
+            <p>Select passengers for the current saved journey.</p>
+            <div id="people"></div>
+            <form id="profile" autocomplete="off">
+              <div class="pair">
+                <label
+                  >Passenger name<input name="fullName" required maxlength="60"
+                /></label>
+                <label
+                  >Age<input
+                    name="age"
+                    type="number"
+                    min="1"
+                    max="120"
+                    required
+                /></label>
+              </div>
+              <div class="pair">
+                <label
+                  >Gender<select name="gender" required>
+                    <option value="">Choose</option>
+                    <option>Female</option>
+                    <option>Male</option>
+                    <option>Transgender</option>
+                  </select></label
+                >
+                <label
+                  >Berth preference<select name="berth">
+                    <option>No preference</option>
+                    <option>Lower</option>
+                    <option>Middle</option>
+                    <option>Upper</option>
+                    <option>Side lower</option>
+                    <option>Side upper</option>
+                  </select></label
+                >
+              </div>
+              <button class="primary" id="store">Add passenger</button
+              ><button type="button" id="cancel" hidden>Cancel edit</button>
+            </form>
+          </div>
+          <p role="alert" id="profileError"></p>
+        </section>
+        <section class="panel">
+          <div class="heading">
+            <h2>
+              <svg><use href="icons.svg#shield-check" /></svg>Booking readiness
+            </h2>
+            <span id="ready" class="badge">Incomplete</span>
+          </div>
+          <div id="checks"></div>
+          <label class="check"
+            ><input id="verified" type="checkbox" />I checked the train’s origin
+            date, route and class.</label
+          >
+          <label class="check"
+            ><input id="review" type="checkbox" />I reviewed passenger details
+            and have IDs ready.</label
+          >
+          <p id="advice"></p>
+          <a
+            class="primary"
+            href="https://www.irctc.co.in/nget/train-search"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Open IRCTC for manual booking
+            <svg><use href="icons.svg#arrow-up-right" /></svg
+          ></a>
+          <p>
+            No details are sent. Complete login, CAPTCHA, OTP and payment
+            yourself.
+          </p>
+        </section>
+      </div>
+      <section id="schedule" class="panel extra">
+        <div class="heading">
+          <h2>
+            <svg><use href="icons.svg#calendar-clock" /></svg>Saved journeys
+          </h2>
+          <button id="refresh">Refresh</button>
+        </div>
+        <h3>Upcoming booking schedule · IST</h3>
+        <div id="upcoming">Loading journeys…</div>
+        <details id="other">
+          <summary>Past openings and ineligible classes</summary>
+          <div id="past"></div>
+        </details>
+        <p id="scheduleError" role="alert"></p>
+      </section>
+      <section class="panel extra">
+        <div class="heading">
+          <h2>
+            <svg><use href="icons.svg#clock-3" /></svg>Notification history
+          </h2>
+          <button id="notify">Enable desktop alerts</button>
+        </div>
+        <p id="notice"></p>
+        <p>
+          Keep this tab open and your device awake. Saved journeys trigger
+          reminders 15, 5 and 1 minute before opening.
+        </p>
+        <div id="history"></div>
+      </section>
       <section id="activity" class="panel">
         <div class="heading">
           <h2>

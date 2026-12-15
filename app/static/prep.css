@@ -1,0 +1,146 @@
+[hidden] {
+  display: none !important;
+}
+.extra {
+  margin-top: 22px;
+  scroll-margin-top: 16px;
+}
+.extra p,
+.extra small,
+#matches,
+#upcoming,
+#history,
+#past {
+  color: var(--muted);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.extra p {
+  font-size: 13px;
+}
+.extra button:not(.primary),
+.rail-actions a {
+  display: inline-flex;
+  color: var(--lime);
+  padding: 5px 0;
+}
+.extra button:disabled,
+.primary:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.extra button:hover,
+.rail-actions a:hover {
+  text-decoration: underline;
+}
+.rail-actions,
+.item,
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.rail-actions {
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.extra input:not([type="checkbox"]),
+.extra select {
+  display: block;
+  margin-top: 6px;
+  background: #0d121b;
+  border: 1px solid #344050;
+  border-radius: 9px;
+  padding: 0 10px;
+  height: 42px;
+  appearance: auto;
+}
+.extra input:focus,
+.extra select:focus {
+  outline: 1px solid var(--lime);
+}
+.extra input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: var(--lime);
+}
+.extra .primary {
+  margin-top: 14px;
+  justify-content: center;
+  display: flex;
+  align-items: center;
+}
+.item,
+.check {
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+.item b {
+  color: #eff4fc;
+  display: block;
+}
+.item > div:first-child {
+  flex: 1 1 190px;
+  overflow-wrap: anywhere;
+}
+.item.selected {
+  border-color: var(--lime);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+}
+.extra [role="alert"] {
+  color: #ffb297;
+}
+.extra summary {
+  margin-top: 18px;
+  font-size: 14px;
+}
+.extra h3 {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 500;
+}
+#people {
+  margin-bottom: 12px;
+}
+#matches {
+  max-height: 340px;
+  overflow: auto;
+}
+#history {
+  max-height: 220px;
+  overflow: auto;
+}
+@media (max-width: 960px) {
+  nav {
+    gap: 13px;
+    font-size: 12px;
+  }
+  nav svg {
+    display: none;
+  }
+}
+@media (max-width: 730px) {
+  nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .extra .heading {
+    flex-wrap: wrap;
+  }
+  .extra .pair {
+    grid-template-columns: 1fr;
+  }
+  .extra {
+    margin-top: 16px;
+  }
+}

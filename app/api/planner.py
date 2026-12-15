@@ -1,42 +1,85 @@
 import json
 import os
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import date
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
 
 from app import agent
+from app.catalog import STATIONS, TRAINS
 from app.journey import Journey, ClassCode, now, opening
 
 router = APIRouter(prefix="/api")
 
 
-def preferences(value=None):
+@contextmanager
+def database():
     with closing(sqlite3.connect(os.getenv("TATKAL_DB", "journey.db"))) as db, db:
+        db.execute(
+            """CREATE TABLE IF NOT EXISTS journeys (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT UNIQUE, recency INTEGER DEFAULT 0)"""
+        )
+        # Import the Phase 2 preference in the same transaction.
         db.execute(
             "CREATE TABLE IF NOT EXISTS preferences (id INTEGER PRIMARY KEY, data TEXT)"
         )
-        if value:
-            db.execute(
-                "INSERT OR REPLACE INTO preferences VALUES (1, ?)",
-                (value.model_dump_json(),),
-            )
-        row = db.execute("SELECT data FROM preferences WHERE id=1").fetchone()
-        if row:
+        db.execute(
+            "INSERT OR IGNORE INTO journeys(data) SELECT data FROM preferences WHERE id=1"
+        )
+        db.execute("DELETE FROM preferences WHERE id=1")
+        yield db
 
-            return json.loads(row[0])
+
+@router.get("/catalog")
+def catalog():
+    return {"mock": True, "stations": STATIONS, "trains": list(TRAINS.values())}
 
 
 @router.get("/journey")
 def load():
-    return preferences()
+    with database() as db:
+        row = db.execute(
+            "SELECT data FROM journeys ORDER BY recency DESC LIMIT 1"
+        ).fetchone()
+        return json.loads(row[0]) if row else None
 
 
 @router.post("/journey")
 def save(journey: Journey):
-    return preferences(journey)
+    with database() as db:
+        db.execute(
+            """INSERT INTO journeys(data, recency)
+            VALUES (?, (SELECT COALESCE(MAX(recency),0)+1 FROM journeys))
+            ON CONFLICT(data) DO UPDATE SET recency=excluded.recency""",
+            (journey.model_dump_json(),),
+        )
+    return journey
+
+
+@router.get("/journeys")
+def schedule():
+    with database() as db:
+        rows = db.execute(
+            "SELECT id,data FROM journeys ORDER BY recency DESC"
+        ).fetchall()
+    items = []
+    for key, raw in rows:
+        data = json.loads(raw)
+        start = date.fromisoformat(data["origin_date"] or data["journey_date"])
+        items.append(
+            dict(id=key, journey=data, opens=opening(start, data["travel_class"]))
+        )
+    return items
+
+
+@router.delete("/journeys/{key}")
+def remove(key: int):
+    with database() as db:
+        if not db.execute("DELETE FROM journeys WHERE id=?", (key,)).rowcount:
+            raise HTTPException(404, "Journey already removed")
+    return {"removed": key}
 
 
 @router.get("/status")

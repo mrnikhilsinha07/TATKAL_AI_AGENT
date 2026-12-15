@@ -32,6 +32,8 @@ async function api(path, data) {
         }
       : {},
   );
+  if (r.status >= 500)
+    throw Error("Server error. Check the local server and retry.");
   const result = await r.json();
   if (!r.ok) {
     const d = result.detail;
@@ -63,6 +65,7 @@ async function countdown() {
   fields.origin_date.max = fields.journey_date.value;
   target = null;
   tick();
+  readiness();
   if (!start) {
     $("opening").textContent = "Select a journey date";
     return;
@@ -76,7 +79,7 @@ async function countdown() {
     offset = Date.parse(data.now) - Date.now();
     target = data.opens ? new Date(data.opens) : null;
     $("opening").textContent = target
-      ? "Opens " +
+      ? (sample ? "Mock · Opens " : "Opens ") +
         target.toLocaleDateString("en-IN", {
           ...zone,
           weekday: "short",
@@ -93,39 +96,54 @@ async function countdown() {
         fields.travel_class.value
       : "Tatkal is unavailable for First AC (1A)";
     tick();
+    readiness();
   } catch (e) {
     if (id === version) $("opening").textContent = "Countdown unavailable";
   }
 }
 function dirty() {
   revision++;
+  resetReview();
   badge("state", "Draft");
   $("error").textContent = "";
 }
 form.oninput = (e) => {
+  const key = e.target.name;
+  if (["source", "destination", "train"].includes(key)) {
+    if (sample && key !== "train") fields.train.value = "";
+    if (sample) fields.origin_date.value = "";
+    sample = false;
+  }
   dirty();
-  if (["origin_date", "journey_date", "travel_class"].includes(e.target.name))
-    countdown();
+  compare();
+  if (key !== "passengers") countdown();
 };
 $("swap").onclick = () => {
   const a = fields.source,
     b = fields.destination;
   [a.value, b.value] = [b.value, a.value];
   dirty();
+  fill({ train: "", origin_date: null });
 };
 function fill(data) {
+  if ("train" in data) sample = data.mock === true;
   for (const [key, value] of Object.entries(data))
-    fields[key].value = value ?? "";
+    if (key !== "mock") fields[key].value = value ?? "";
+  compare();
   form.querySelector("details").open = !!fields.origin_date.value;
   countdown();
 }
 form.onsubmit = async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form));
+  if (sample) data.mock = true;
   data.passengers = Number(data.passengers);
   data.origin_date ||= null;
   const token = revision;
-  e.submitter.disabled = true;
+  const submit = form.querySelector(".primary");
+  submit.disabled = true;
+  submit.lastChild.textContent = " Saving…";
+  $("error").textContent = "";
   try {
     const saved = await api("journey", data);
     log("Journey preferences saved. No reservation made.");
@@ -133,11 +151,13 @@ form.onsubmit = async (e) => {
       fill(saved);
       badge("state", "Saved", true);
     }
+    await refreshTrips();
   } catch (err) {
     $("error").textContent = err.message;
     log("Could not save journey");
   } finally {
-    e.submitter.disabled = false;
+    submit.disabled = false;
+    submit.lastChild.textContent = " Save journey";
   }
 };
 function say(text, mine = false) {
@@ -217,7 +237,8 @@ async function init() {
   setInterval(tick, 1000);
   setInterval(statusCheck, 60000);
   const today = day(now());
-  fields.journey_date.value = day(new Date(now().getTime() + 172800000));
+  if (!revision)
+    fields.journey_date.value = day(new Date(now().getTime() + 172800000));
   try {
     const saved = await api("journey");
     if (!revision && saved && saved.journey_date >= today) {
@@ -234,4 +255,3 @@ async function init() {
   countdown();
   log("Planner ready · " + $("mode").textContent);
 }
-init();

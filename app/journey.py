@@ -4,6 +4,8 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.catalog import sample_start, station
+
 IST = ZoneInfo("Asia/Kolkata")
 ClassCode = Literal["SL", "3A", "2A", "1A", "CC"]
 
@@ -14,6 +16,7 @@ def now():
 
 class Journey(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    mock: bool = Field(False, strict=True, exclude_if=lambda value: not value)
     source: str
     destination: str
     journey_date: date
@@ -36,7 +39,7 @@ class Journey(BaseModel):
 
     @model_validator(mode="after")
     def validate_route(self):
-        if self.source.casefold() == self.destination.casefold():
+        if station(self.source) == station(self.destination):
             raise ValueError("Choose different stations")
         if self.journey_date < now().date():
             raise ValueError("Journey date has passed in India")
@@ -45,6 +48,8 @@ class Journey(BaseModel):
             and not 0 <= (self.journey_date - self.origin_date).days <= 7
         ):
             raise ValueError("Train start must be within seven days before boarding")
+        if self.mock:
+            self.origin_date = sample_start(self)
         return self
 
 
