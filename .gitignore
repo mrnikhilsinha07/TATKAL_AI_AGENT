@@ -9,3 +9,14 @@ __pycache__/
 *.sqlite*
 *.db
 *.db-*
+*.key
+*.pem
+*.pfx
+*.log
+*.zip
+.tatkal-*
+*.db.*
+*.bak
+*.sqlite
+secrets/
+credentials*.json

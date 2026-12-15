@@ -1,0 +1,143 @@
+header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+html {
+  scroll-padding-top: 100px;
+}
+.systembar,
+.systemRow,
+.wizardActions,
+.ticketTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.systembar {
+  margin: 16px 0 -8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.systembar button {
+  white-space: nowrap;
+  color: var(--lime);
+  font-weight: 600;
+}
+#localHealth::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #ffc36a;
+  border-radius: 100%;
+  margin-right: 9px;
+}
+#localHealth.healthy::before {
+  background: var(--lime);
+  box-shadow: 0 0 9px #c0f67455;
+}
+#wizard {
+  padding: 0;
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid #364153;
+  width: min(460px, 93vw);
+  border-radius: 20px;
+  box-shadow: 0 28px 90px #0009;
+  max-height: 93dvh;
+}
+#wizard::backdrop {
+  background: #030710c9;
+  backdrop-filter: blur(5px);
+}
+.ticketTop {
+  height: 105px;
+  padding: 16px 24px;
+  align-items: flex-start;
+  background:
+    linear-gradient(90deg, #101827 18%, transparent),
+    url(rail.svg) right center/auto 100% no-repeat;
+}
+.ticketTop span,
+#stepNumber {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  color: var(--lime);
+}
+#dismissSetup {
+  background: #101827;
+  border: 1px solid #ffffff33;
+  border-radius: 50%;
+  height: 32px;
+  width: 32px;
+  font-size: 22px;
+}
+.wizardBody {
+  padding: 24px;
+}
+#wizardTitle {
+  font-size: clamp(22px, 5vw, 27px);
+  letter-spacing: -0.7px;
+  margin: 6px 0;
+  outline: none;
+}
+#wizard p {
+  color: #bfcbda;
+  line-height: 1.55;
+  margin: 12px 0 18px;
+}
+.systemRow {
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.systemRow span,
+#checkAgain,
+#scanModels {
+  color: var(--lime);
+  font-size: 12px;
+}
+#checkAgain {
+  margin-left: auto;
+  padding: 4px 0;
+}
+#wizard select {
+  height: 44px;
+  padding: 10px;
+  border: 1px solid #3e4c61;
+  border-radius: 8px;
+  appearance: auto;
+  margin-top: 8px;
+}
+.wizardActions {
+  margin-top: 22px;
+}
+#wizard .primary {
+  margin: 0 0 0 auto;
+  width: auto;
+  padding: 0 24px;
+}
+button:focus-visible,
+a:focus-visible,
+#wizard select:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+@media (max-width: 730px) {
+  html {
+    scroll-padding-top: 118px;
+  }
+  .systembar {
+    font-size: 11px;
+    margin: 12px 0 0;
+  }
+  .wizardBody {
+    padding: 18px;
+  }
+  .ticketTop {
+    height: 80px;
+  }
+}

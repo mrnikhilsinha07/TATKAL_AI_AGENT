@@ -1,6 +1,7 @@
 import json
 from contextlib import contextmanager
 from app.db import connection
+from app.records import Records
 from datetime import date
 
 from fastapi import APIRouter, HTTPException, Path
@@ -16,6 +17,7 @@ router = APIRouter(prefix="/api")
 @contextmanager
 def database():
     with connection() as db:
+        db.execute("BEGIN IMMEDIATE")
         db.execute(
             """CREATE TABLE IF NOT EXISTS journeys (
             id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT UNIQUE, recency INTEGER DEFAULT 0)"""
@@ -25,12 +27,15 @@ def database():
         db.execute(
             "CREATE TABLE IF NOT EXISTS preferences (id INTEGER PRIMARY KEY, data TEXT)"
         )
-        if db.execute("SELECT 1 FROM preferences WHERE id=1").fetchone():
+        records = Records(db)
+        legacy = db.execute("SELECT data FROM preferences WHERE id=1").fetchone()
+        if legacy:
             db.execute(
-                "INSERT OR IGNORE INTO journeys(data) SELECT data FROM preferences WHERE id=1"
+                "INSERT OR IGNORE INTO journeys(data) VALUES (?)",
+                (records.seal(legacy[0]),),
             )
             db.execute("DELETE FROM preferences WHERE id=1")
-        yield db
+        yield db, records
 
 
 @router.get("/catalog")
@@ -40,35 +45,35 @@ def catalog():
 
 @router.get("/journey")
 def load():
-    with database() as db:
+    with database() as (db, records):
         row = db.execute(
             "SELECT data FROM journeys ORDER BY recency DESC LIMIT 1"
         ).fetchone()
-        return json.loads(row[0]) if row else None
+        return json.loads(records.read(row[0])) if row else None
 
 
 @router.post("/journey")
 def save(journey: Journey):
-    with database() as db:
+    with database() as (db, records):
         db.execute(
             """INSERT INTO journeys(data, recency)
             VALUES (?, (SELECT COALESCE(MAX(recency),0)+1 FROM journeys))
             ON CONFLICT(data) DO UPDATE SET recency=excluded.recency""",
-            (journey.model_dump_json(),),
+            (records.seal(journey.model_dump_json()),),
         )
     return journey
 
 
 @router.get("/journeys")
 def schedule():
-    with database() as db:
+    with database() as (db, records):
         rows = db.execute(
             "SELECT id,data FROM journeys ORDER BY recency DESC"
         ).fetchall()
     items = []
     for key, raw in rows:
-        data = json.loads(raw)
-        start = date.fromisoformat(data["origin_date"] or data["journey_date"])
+        data = json.loads(records.read(raw))
+        start = date.fromisoformat(data.get("origin_date") or data["journey_date"])
         items.append(
             dict(id=key, journey=data, opens=opening(start, data["travel_class"]))
         )
@@ -77,7 +82,7 @@ def schedule():
 
 @router.delete("/journeys/{key}")
 def remove(key: int = Path(ge=1, le=2**63 - 1)):
-    with database() as db:
+    with database() as (db, records):
         if not db.execute("DELETE FROM journeys WHERE id=?", (key,)).rowcount:
             raise HTTPException(404, "Journey already removed")
     return {"removed": key}
@@ -91,8 +96,11 @@ def models():
 @router.get("/status")
 def status():
     installed = agent.models()
+    with database() as (db, records):
+        db.execute("SELECT 1").fetchone()
     return {
         "connected": agent.MODEL in installed,
+        "database": True,
         "default": agent.MODEL,
         "models": installed,
         "now": now(),

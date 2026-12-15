@@ -147,7 +147,7 @@ h2 svg {
   color: #b3bfd3;
   font-weight: 600;
 }
-strong,
+#timer strong,
 i {
   display: block;
   font: 600 58px/1.15 system-ui;
@@ -466,7 +466,7 @@ footer {
       url(rail.svg) right bottom/auto 58% no-repeat,
       #101827;
   }
-  strong {
+  #timer strong {
     font-size: clamp(32px, 9vw, 48px);
   }
   i {

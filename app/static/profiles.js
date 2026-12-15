@@ -21,7 +21,10 @@ function lock() {
   $("unlock").reset();
   $("profileError").textContent = "";
   try {
-    $("access").textContent = localStorage.getItem(storageKey)
+    const exists = !!localStorage.getItem(storageKey);
+    $("confirmLabel").hidden = exists;
+    $("confirmSecret").required = !exists;
+    $("access").textContent = exists
       ? "Unlock profiles"
       : "Create encrypted storage";
   } catch {
@@ -57,6 +60,14 @@ $("unlock").onsubmit = async (event) => {
   try {
     snapshot = localStorage.getItem(storageKey);
     const stored = JSON.parse(snapshot);
+    if (!stored && $("secret").value !== $("confirmSecret").value) {
+      $("confirmSecret").value = "";
+      $("access").textContent = "Create encrypted storage";
+      $("profileError").textContent =
+        "Passphrases differ. Confirm the same passphrase.";
+      return;
+    }
+    $("confirmSecret").value = "";
     salt = stored ? new Uint8Array(stored.salt) : randomBytes(16);
     const material = await crypto.subtle.importKey(
       "raw",

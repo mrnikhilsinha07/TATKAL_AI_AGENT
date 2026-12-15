@@ -13,6 +13,8 @@
     <script defer src="intelligence.js"></script>
     <script defer src="simulation.js"></script>
     <link rel="stylesheet" href="simulation.css" />
+    <link rel="stylesheet" href="setup.css" />
+    <script defer src="setup.js"></script>
   </head>
   <body>
     <header>
@@ -43,6 +45,77 @@
       </div>
     </header>
     <main class="wrap" id="dashboard">
+      <div class="systembar">
+        <span id="localHealth" role="status">Checking local system…</span>
+        <button id="systemSetup" aria-haspopup="dialog">
+          System setup
+          <svg aria-hidden="true"><use href="icons.svg#arrow-up-right" /></svg>
+        </button>
+      </div>
+      <dialog id="wizard" aria-labelledby="wizardTitle">
+        <div class="ticketTop">
+          <span>LOCAL EDITION · 1.0.0</span
+          ><button id="dismissSetup" aria-label="Close setup">×</button>
+        </div>
+        <div class="wizardBody">
+          <span id="stepNumber"></span>
+          <h1 id="wizardTitle" tabindex="-1"></h1>
+          <div id="welcomeStep">
+            <p>
+              Plan a journey, prepare passengers and practise Tatkal booking on
+              this computer. No account or API key is required.
+            </p>
+            <div class="systemRow">
+              <strong>Local server</strong><span id="apiState">Checking…</span>
+            </div>
+            <div class="systemRow">
+              <strong>Journey storage</strong
+              ><span id="dbState">Checking…</span>
+            </div>
+            <div class="systemRow">
+              <strong>Ollama models</strong><span id="aiState">Checking…</span>
+            </div>
+            <button id="checkAgain">Check again</button>
+          </div>
+          <div id="modelStep" hidden>
+            <p>
+              Local rules work offline. An optional Ollama model can help
+              interpret free-form instructions.
+            </p>
+            <label
+              >Journey assistant<select id="setupModel">
+                <option value="rules">Local rules</option>
+              </select></label
+            >
+            <p id="setupHint"></p>
+            <details>
+              <summary>Set up Ollama</summary>
+              <p>
+                Install Ollama from ollama.com/download. Start it, run
+                <code>ollama pull llama3.2:3b</code> in a terminal, then refresh
+                the list.
+              </p>
+              <button id="scanModels">Refresh models</button>
+            </details>
+          </div>
+          <div id="safetyStep" hidden>
+            <p>
+              Only test passengers enter the simulator. Review every simulated
+              payment before confirming. Real bookings stay on IRCTC under your
+              control.
+            </p>
+            <p>
+              In Prepare, create an encrypted passenger vault with a unique
+              passphrase. Keep it safe. Never enter passwords, OTPs or payment
+              details into chat.
+            </p>
+          </div>
+          <div class="wizardActions">
+            <button id="setupBack">Back</button
+            ><button id="setupNext" class="primary">Continue</button>
+          </div>
+        </div>
+      </dialog>
       <section class="hero">
         <h2>
           <svg aria-hidden="true"><use href="icons.svg#timer" /></svg> Tatkal
@@ -402,6 +475,12 @@
                 minlength="12"
                 autocomplete="new-password"
                 id="secret"
+            /></label>
+            <label id="confirmLabel"
+              >Confirm new passphrase<input
+                id="confirmSecret"
+                autocomplete="new-password"
+                type="password"
             /></label>
             <button class="primary" id="access">Unlock profiles</button>
           </form>

@@ -32,7 +32,7 @@ async function api(path, data) {
         }
       : {},
   );
-  if (r.status >= 500)
+  if (r.status >= 500 && r.status !== 503)
     throw Error("Server error. Check the local server and retry.");
   const result = await r.json();
   if (!r.ok) {
@@ -245,7 +245,9 @@ async function statusCheck() {
     const s = await api("status");
     offset = Date.parse(s.now) - Date.now();
     await loadModels(s);
-  } catch {
+    showHealth(s);
+  } catch (error) {
+    showHealth(null, error.message);
     badge("mode", "Offline");
   }
 }

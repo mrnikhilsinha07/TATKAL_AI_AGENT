@@ -1,6 +1,8 @@
-# TATKAL AI AGENT
+# TATKAL AI AGENT 1.0.0
 
-Phase 6 is a single-user journey planner with a responsive FastAPI dashboard.
+[Installation](INSTALL.md) · [User guide](USER_GUIDE.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Security](SECURITY.md) · [Tests](TESTING.md) · [Changes](CHANGELOG.md)
+
+TATKAL AI AGENT is a single-user journey planner with a responsive FastAPI dashboard.
 It prepares a draft and calculates the scheduled Tatkal opening time. It has
 no live train, fare, availability, or reservation feed. Station and train
 inputs are checked for format only. Verify eligibility and schedules on IRCTC.
@@ -8,7 +10,11 @@ Real bookings, CAPTCHA, OTP and payment stay under manual user control.
 
 ## Run locally
 
-For automatic setup, install Python 3.12 and extract the entire ZIP. On Windows double-click Start-Tatkal.bat. On macOS or Linux run python3 start_local.py in this folder. First launch needs internet for Python packages and the Playwright Chromium download unless a system chromium executable is available. Keep the terminal open while using the dashboard. No ChatGPT account, OpenAI key or Ollama installation is required. The launcher checks installed versions and dependency consistency on each start. After setup you can use local rules offline.
+For automatic setup, install Python 3.12 and extract the entire ZIP. On Windows double-click **Setup-Tatkal.bat** for first use. Use **Start-Tatkal.bat** and **Stop-Tatkal.bat** thereafter. On macOS or Linux run python3 start_local.py in this folder. First launch needs internet for Python packages and the Playwright Chromium download unless a system chromium executable is available. Keep the terminal open while using the dashboard. No ChatGPT account, OpenAI key or Ollama installation is required. The launcher checks installed versions and dependency consistency on each start. After setup you can use local rules offline.
+
+Complete the setup wizard or reopen **System setup** to check local storage and choose a model. Use `python3 start_local.py --stop` to stop a launcher session on macOS or Linux.
+
+**Before upgrading**, back up your data. Version 1.0.0 migrates saved journeys to AES-SIV on first planner access. Keep journey.db and journey.db.key together in a protected directory. Losing the key loses access to saved journeys. The browser passenger vault uses a separate passphrase.
 
 ### Manual setup
 
@@ -38,7 +44,7 @@ Keep access private. Use one server process and one user. All dashboard clients 
 4. If simulation fails to launch, activate the environment and run `python -m playwright install chromium`. Check OS library requirements on Linux. If the database is unavailable, verify disk space and write permissions. Do not delete journey.db to troubleshoot.
 5. Keep the database and backups in a private account folder. Enable disk encryption. The vault locks after roughly ten idle minutes or on page exit. Save the passphrase separately. Browser data and database backups are independent.
 
-See [the Phase 6 security and performance report](SECURITY_PERFORMANCE.md) for results, scope and limitations.
+See [release testing](TESTING.md) for current results and [the Phase 6 report](SECURITY_PERFORMANCE.md) for historical benchmarks.
 
 ## Plan with the agent
 
@@ -154,8 +160,7 @@ nothing about remaining seats. The form accepts 1–4 passengers.
   and a PBKDF2-SHA256 key (600,000 iterations). Use HTTPS or loopback.
   Lock after use. Closing or refreshing locks profiles. Use the same browser
   profile, hostname and port next time. Clearing site data or forgetting the
-  passphrase loses access. Journey data and notification history are separate
-  and unencrypted. Use a trusted device and keep passenger details out of chat.
+  passphrase loses access. Saved journeys are encrypted separately. Notification history and simulator records are unencrypted. Use a trusted device and keep passenger details out of chat.
 - Desktop alerts require browser permission. Keep one dashboard tab open
   and the device awake. Check the browser and OS notification settings.
   Alerts run at 15, 5 and 1 minute before scheduled openings. Suspension
