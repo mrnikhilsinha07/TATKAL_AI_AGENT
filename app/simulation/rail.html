@@ -141,7 +141,7 @@
       for (const panel of document.querySelectorAll("section"))
         panel.hidden = panel.id !== id;
     }
-    function setup({ options, trip, profiles, decline, pnr }) {
+    function setup({ options, trip, profiles, decline, lose_first, pnr }) {
       let chosen;
       const list = el("people");
       for (const p of profiles) {
@@ -170,9 +170,16 @@
             continue;
           const card = document.createElement("article"),
             button = document.createElement("button");
-          button.disabled = t.seats < trip.passengers;
+          button.disabled = t.over || t.seats < trip.passengers;
           button.textContent = "Choose " + t.number;
           button.onclick = () => {
+            if (lose_first) {
+              lose_first = false;
+              card.dataset.lost = "yes";
+              button.disabled = true;
+              button.textContent = "Seat hold expired";
+              return;
+            }
             chosen = t;
             show("passengers");
           };

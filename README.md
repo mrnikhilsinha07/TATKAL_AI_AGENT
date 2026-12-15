@@ -1,6 +1,6 @@
 # TATKAL AI AGENT
 
-Phase 4 is a single-user journey planner with a responsive FastAPI dashboard.
+Phase 5 is a single-user journey planner with a responsive FastAPI dashboard.
 It prepares a draft and calculates the scheduled Tatkal opening time. It has
 no live train, fare, availability, or reservation feed. Station and train
 inputs are checked for format only. Verify eligibility and schedules on IRCTC.
@@ -29,6 +29,44 @@ For Windows PowerShell use `py -3.12 -m venv .venv` and
 http://127.0.0.1:3000/ for the dashboard or /docs for the API. Stop with Ctrl+C.
 For an authenticated cloud preview bind to 0.0.0.0 on port 3000.
 Keep access private. Use one server process and one user. All dashboard clients share journey and simulator data and can control the same run. The app has no login.
+
+## Plan with the agent
+
+Choose an installed Ollama model or **Local rules**. Try “Delhi to Jaipur”
+and follow up with “tomorrow evening in 3A budget 1800”. Chat carries
+structured journey fields between turns in the current page. **New chat**
+clears that context and leaves the form intact. Resolve missing details
+or conflicting preferences before starting the simulator.
+
+The agent validates JSON from the model. Its optional calls list can only
+plan a journey, select test aliases, search the sample catalog and start a
+simulation. Planning comes first and simulation comes last. The middle
+two tools may run in either order. Tools receive validated application
+state. The model cannot set a browser URL, supply code or approve payment.
+Malformed responses and unavailable models trigger local parsing.
+
+The budget is a total in simulated credits for the whole party. Scores
+compare services on the same route and class. The maximum points are
+
+| Preference | Duration | Fare | Departure | Simulated seats |
+| --- | ---: | ---: | ---: | ---: |
+| Fastest | 50 | 20 | 10 | 20 |
+| Cheapest | 15 | 55 | 10 | 20 |
+| Morning or evening | 20 | 15 | 45 | 20 |
+
+An explicit train number gets priority within budget. Watch the live
+plan and score breakdown as the browser checks seats. The lost-hold
+scenario expires the first selection. The agent tries each alternative
+at most once, skips unaffordable or full trains and verifies the receipt
+against the approved journey before saving a ticket.
+
+Model, budget and ranking preferences persist in this browser. Analytics
+cover all runs in the database. **Clear agent memory** requires confirmation
+and an idle agent. It deletes shared saved journeys, run history, decisions,
+screenshots and simulated tickets, resetting seat counts and duplicate checks.
+It also clears this browser's test profiles, reminder history and preferences.
+The encrypted passenger vault is retained. This is a logical database reset,
+not secure erasure of backups or storage media.
 
 ## Run a simulation
 
@@ -139,7 +177,9 @@ if the model is absent, times out or returns invalid data.
 | --- | --- |
 | GET /health | API liveness |
 | GET /api/status | Ollama model presence and IST clock |
-| POST /api/chat | Extract a draft from a JSON message field |
+| GET /api/models | Discover installed local models and the default |
+| POST /api/chat | Send message with optional model and context, reuse returned context on the next turn |
+| POST /api/simulation/clear | Reset shared journey and simulator memory with `{"confirm":true}` |
 | GET /api/countdown | Opening time for start (YYYY-MM-DD) and travel_class |
 | GET /api/journey | Most recently saved journey or null |
 | POST /api/journey | Validate and save preferences |
@@ -147,7 +187,7 @@ if the model is absent, times out or returns invalid data.
 | GET /api/journeys | Stored journeys with opening times |
 | DELETE /api/journeys/{key} | Remove a saved journey |
 | GET /api/simulation/runs | Current run ID and recent reports with decisions |
-| POST /api/simulation/runs | Start one simulation with message, profiles, preference and scenario |
+| POST /api/simulation/runs | Start one simulation with message, profiles, preference, model, budget and scenario |
 | POST /api/simulation/runs/{id}/approve | Approve the waiting run with `{"confirm":true}` |
 | POST /api/simulation/runs/{id}/stop | Request stop with `{}` |
 | POST /api/simulation/runs/{id}/emergency | Cancel immediately with `{}` |

@@ -244,3 +244,89 @@ def test_early_emergency(client, payload, monkeypatch):
     path = start(client, payload)
     assert client.post(path + "/emergency", json={}).status_code == 200
     assert wait(client)["reason"] == "Emergency stop"
+
+
+def test_model_dispatch_recovery(client, payload, monkeypatch):
+    from app import agent
+    import json
+
+    names = ["plan_journey", "search_trains", "select_passengers", "reserve_simulated"]
+
+    def fake(path, data=None):
+        if path == "tags":
+            return {"models": [{"name": "test:local"}]}
+        assert "Test A" not in str(data)
+        return {
+            "message": {
+                "content": json.dumps({"calls": [{"name": name} for name in names]})
+            }
+        }
+
+    monkeypatch.setattr(agent, "ollama", fake)
+    path = start(client, payload | {"scenario": "lost", "model": "test:local"})
+    run = wait(client, "waiting")
+    assert (
+        run["model"] == "test:local" and run["recovered"] and run["number"] == "99002"
+    )
+    assert [step["name"] for step in run["tasks"]] == names + ["observe", "evaluate"]
+    assert run["tasks"][-2]["status"] == "waiting"
+    assert (
+        client.post("/api/simulation/clear", json={"confirm": True}).status_code == 409
+    )
+    assert client.post(path + "/approve", json={"confirm": True}).status_code == 200
+    done = wait(client)
+    assert all(step["status"] == "done" for step in done["tasks"])
+    assert client.get(URL).json()["analytics"]["credits"] == done["fare"]
+
+
+def test_memory_reset(client, payload):
+    path = start(client, payload | {"budget": 1400})
+    report = wait(client, "waiting")
+    assert report["number"] == "99003" and report["fare"] <= 1400
+    client.post(path + "/approve", json={"confirm": True})
+    trip = wait(client)["trip"]
+    assert client.post("/api/journey", json=trip).status_code == 200
+    assert client.post("/api/simulation/clear", json={}).status_code == 409
+    assert (
+        client.post("/api/simulation/clear", json={"confirm": True}).status_code == 200
+    )
+    assert client.get(URL).json()["analytics"]["total"] == 0
+    assert client.get("/api/journeys").json() == []
+    with storage.ledger() as db:
+        for table in ("frames", "tickets", "simulations"):
+            assert not db.execute("SELECT * FROM " + table).fetchall()
+
+
+def test_recovery_stop(client, payload):
+    path = start(client, payload | {"scenario": "lost"})
+    report = wait(client, "waiting")
+    assert report["recovered"]
+    assert client.post(path + "/emergency", json={}).status_code == 200
+    result = wait(client)
+    assert result["tasks"][-2]["status"] == "stopped" and "pnr" not in result
+
+
+@pytest.mark.parametrize(
+    "message,reason",
+    [
+        ("Delhi to Mumbai tomorrow in 3A budget 99", "Minimum"),
+        ("Delhi to Mumbai in 3A", "journey date"),
+        ("Delhi to Mumbai tomorrow in SL or CC", "one travel class"),
+    ],
+)
+def test_failure_reasons(client, payload, message, reason):
+    start(client, payload | {"message": message, "budget": 99})
+    run = wait(client)
+    assert reason in run["reason"]
+    assert any(step["status"] == "failed" for step in run["tasks"])
+    assert run["frames"] == []
+
+
+def test_shutdown_cancels_waiting_browser(tmp_path, monkeypatch, payload):
+    monkeypatch.setenv("TATKAL_DB", str(tmp_path / "shutdown.db"))
+    with TestClient(app) as session:
+        start(session, dict(payload, model="rules"))
+        wait(session, "waiting")
+        worker = control.active.thread
+    assert not worker.is_alive()
+    assert control.active is None

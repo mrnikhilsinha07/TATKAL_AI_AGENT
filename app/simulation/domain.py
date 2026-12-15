@@ -24,8 +24,10 @@ class Instruction(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     message: str = Field(min_length=1, max_length=300)
     profiles: list[Passenger] = Field(min_length=1, max_length=4)
-    preference: Literal["fast", "morning", "evening"] = "fast"
-    scenario: Literal["normal", "alternate", "full", "decline"] = "normal"
+    preference: agent.Preference = "fast"
+    model: agent.ModelName | None = None
+    budget: agent.Budget | None = None
+    scenario: Literal["normal", "alternate", "full", "decline", "lost"] = "normal"
 
     @model_validator(mode="after")
     def distinct(self):
@@ -38,23 +40,15 @@ class Failure(Exception):
     """Safe reason to show in run history."""
 
 
-def plan(request):
+def interpret_request(request):
     text = request.message.lower()
     if re.search(r"\b(?:password|otp|cvv|card|pin|upi|https?)\b|\d{6,}", text):
         raise Failure("Use a journey instruction only. Never enter credentials.")
-    preference = request.preference
-    for word, choice in [
-        ("morning", "morning"),
-        ("evening", "evening"),
-        ("fastest", "fast"),
-    ]:
-        if re.search(rf"\b{word}\b", text):
-            preference = choice
     if re.search(
         r"(?<!\w)(?:-\d+|\d+\.\d+)\s*(passenger|seat|adult|ticket|people)", text
     ):
         raise Failure("Use a whole number of passengers from 1 to 4.")
-    cleaned = re.sub(r"\b(morning|evening|fastest|prefer|preferred)\b", " ", text)
+    cleaned = text
     if re.search(
         r"\b(five|six|seven|eight|nine|ten) (passenger|ticket|seat|people|adult)",
         cleaned,
@@ -66,12 +60,28 @@ def plan(request):
         cleaned,
     )
     try:
-        fields, mode = agent.extract(cleaned)
-        # Normalize known aliases even when the request includes introductory words.
-        names = "|".join(map(re.escape, sorted(ALIASES, key=len, reverse=True)))
-        route = re.search(rf"\b({names})\s+to\s+({names})\b", cleaned)
-        if route:
-            fields.update(source=route[1], destination=route[2])
+        fields, mode, calls = agent.interpret(cleaned, request.model)
+    except agent.Clarify as e:
+        raise Failure(str(e))
+    except (ValueError, OverflowError):
+        raise Failure("Check the date, budget and passenger count (1–4).")
+    return fields, mode, calls
+
+
+def plan_journey(request, fields):
+    fields = fields.copy()
+    preference = fields.pop("preference", request.preference)
+    budget = fields.pop("budget", request.budget)
+    if request.budget is not None and budget != request.budget:
+        raise Failure("Budget conflict. Match the instruction and budget field.")
+    try:
+        missing = [
+            k.replace("_", " ")
+            for k in ("source", "destination", "journey_date", "travel_class")
+            if k not in fields
+        ]
+        if missing:
+            raise Failure("Please specify " + ", ".join(missing) + ".")
         for key in ("source", "destination"):
             fields[key] = station(fields[key])
         trip = Journey(**fields)
@@ -85,10 +95,16 @@ def plan(request):
         raise Failure("1A has no Tatkal option.")
     if trip.passengers > len(request.profiles):
         raise Failure("Enable enough test profiles for this party.")
+    return trip, preference, budget
+
+
+def plan(request):
+    fields, mode, _ = interpret_request(request)
+    trip, preference, _ = plan_journey(request, fields)
     return trip, preference, mode
 
 
-def candidates(trip, preference, scenario, occupied):
+def candidates(trip, preference, scenario, occupied, budget=None):
     options = [
         t
         for t in TRAINS.values()
@@ -99,21 +115,74 @@ def candidates(trip, preference, scenario, occupied):
     if trip.train and not any(t["number"] == trip.train for t in options):
         raise Failure("Requested number is not a matching sample service.")
 
-    def rank(t):
-        hour = int(t["departure"][:2])
-        match = (
-            preference == "fast"
-            or (preference == "morning" and 6 <= hour < 12)
-            or (preference == "evening" and hour >= 17)
-        )
-        return (t["number"] != trip.train, not match, t["minutes"])
+    if not options:
+        return []
+    # Fixed route-relative ranges keep scores comparable when a seat disappears.
+    fares = [
+        (300 + t["minutes"] // 2 - (140 if t["days"] else 0)) * trip.passengers
+        for t in options
+    ]
+    durations = [t["minutes"] for t in options]
+
+    def benefit(value, values):
+        spread = max(values) - min(values)
+        return (max(values) - value) / spread if spread else 1
 
     rows = []
-    for i, t in enumerate(sorted(options, key=rank)):
-        seats = max(0, 4 - occupied.get(t["number"], 0))
-        if scenario == "full" or (scenario == "alternate" and i == 0):
-            seats = 0
-        rows.append(
-            dict(t, seats=seats, fare=(300 + t["minutes"] // 2) * trip.passengers)
+    for t, fare in zip(options, fares):
+        hour = int(t["departure"][:2])
+        match = (preference == "morning" and 6 <= hour < 12) or (
+            preference == "evening" and hour >= 17
         )
+        timing = (
+            1
+            if match
+            else (0 if preference in ("morning", "evening") else int(6 <= hour < 22))
+        )
+        seats = max(0, 4 - occupied.get(t["number"], 0))
+        weights = {"fast": (50, 20, 10), "cheap": (15, 55, 10)}.get(
+            preference, (20, 15, 45)
+        )
+        parts = dict(
+            duration=round(weights[0] * benefit(t["minutes"], durations)),
+            fare=round(weights[1] * benefit(fare, fares)),
+            departure=weights[2] * timing,
+            seats=5 * seats,
+        )
+        reasons = [
+            f'{t["minutes"]} min',
+            f'{t["departure"]} IST',
+            f"{fare} total credits",
+        ]
+        if match:
+            reasons.append("preferred departure")
+        if fare == min(fares):
+            reasons.append("lowest fare")
+        if t["minutes"] == min(durations):
+            reasons.append("fastest")
+        if t["number"] == trip.train:
+            reasons.append("requested train")
+        over = budget is not None and fare > budget
+        if over:
+            reasons.append("over budget")
+        rows.append(
+            dict(
+                t,
+                seats=seats,
+                fare=fare,
+                score=sum(parts.values()),
+                parts=parts,
+                reason=" · ".join(reasons),
+                over=over,
+            )
+        )
+    rows.sort(
+        key=lambda r: (r["over"], r["number"] != trip.train, -r["score"], r["minutes"])
+    )
+    for index, row in enumerate(rows):
+        if scenario == "full" or (scenario == "alternate" and index == 0):
+            row["score"] -= row["parts"]["seats"]
+            row["parts"]["seats"] = row["seats"] = 0
+        row["eligible"] = not row["over"] and row["seats"] >= trip.passengers
+        row["reason"] += f' · {row["seats"]} simulated seats'
     return rows

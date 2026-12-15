@@ -82,6 +82,11 @@ def remove(key: int):
     return {"removed": key}
 
 
+@router.get("/models")
+def models():
+    return {"default": agent.MODEL, "models": agent.models()}
+
+
 @router.get("/status")
 def status():
     return {"connected": agent.connected(), "now": now()}
@@ -95,14 +100,17 @@ def countdown(start: date, travel_class: ClassCode):
 
 
 class Request(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model: agent.ModelName | None = None
+    context: agent.Context = Field(default_factory=agent.Context)
     message: str = Field(min_length=1, max_length=500)
 
 
 @router.post("/chat")
 def chat(request: Request):
     try:
-        fields, mode = agent.extract(request.message)
+        return agent.converse(request.message, request.model, request.context)
+    except agent.Clarify as error:
+        raise HTTPException(422, str(error))
     except ValueError:
         raise HTTPException(422, "Check the date and passenger count (1–4).")
-    return {"fields": fields, "mode": mode}

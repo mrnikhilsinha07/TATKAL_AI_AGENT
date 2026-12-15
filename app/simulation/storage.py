@@ -40,7 +40,7 @@ def inventory(db, report):
     ).fetchall()
     occupied = {}
     for passenger, number, cabin in rows:
-        if passenger in report["party"]:
+        if passenger in report.get("party", []):
             raise Failure(
                 "Duplicate blocked. A test passenger already has this route and date."
             )
@@ -102,7 +102,38 @@ def interrupt_stale():
             "SELECT report FROM simulations WHERE json_extract(report,'$.status') IN ('running','waiting','paying')"
         ).fetchall():
             report = json.loads(raw)
+            for task in report.get("tasks", []):
+                if task["status"] in ("running", "waiting"):
+                    task["status"] = "failed"
+                elif task["status"] == "pending":
+                    task["status"] = "skipped"
             report.update(
                 status="failed", reason="Local server restarted before completion."
             )
             persist(db, report)
+
+
+def analytics():
+    with ledger() as db:
+        rows = db.execute(
+            """SELECT json_extract(report,'$.status'),count(*),
+          sum(coalesce(json_extract(report,'$.fare'),0)) FROM simulations GROUP BY 1"""
+        ).fetchall()
+    counts = {status: n for status, n, _ in rows}
+    return dict(
+        total=sum(counts.values()),
+        confirmed=counts.get("confirmed", 0),
+        failed=counts.get("failed", 0),
+        stopped=counts.get("stopped", 0),
+        credits=sum(value for status, _, value in rows if status == "confirmed"),
+    )
+
+
+def clear_memory():
+    with ledger() as db:
+        db.execute("BEGIN IMMEDIATE")
+        for table in ("frames", "simulations", "tickets", "journeys", "preferences"):
+            if db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+            ).fetchone():
+                db.execute("DELETE FROM " + table)

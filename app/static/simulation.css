@@ -187,3 +187,114 @@
   color: #b7c9bd;
   background: #2e4136;
 }
+.modelbar,
+.modelbar label,
+.insightHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.modelbar {
+  margin: -6px 0 15px;
+}
+.modelbar label {
+  flex: 1;
+}
+.modelbar select {
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  border-radius: 8px;
+  appearance: auto;
+  flex: 1;
+  min-width: 90px;
+  width: 0;
+  font-size: 12px;
+}
+#newChat {
+  color: var(--lime);
+  font-size: 12px;
+}
+#engine,
+#modelNote {
+  display: block;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+#planSteps,
+#analytics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0 15px;
+}
+.task,
+#analytics > div {
+  background: #171f2c;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border-left: 3px solid #435068;
+  font-size: 12px;
+}
+.task small {
+  display: block;
+  text-transform: capitalize;
+  font-size: 11px;
+}
+.task.done {
+  border-color: var(--lime);
+}
+.task.running,
+.task.waiting {
+  border-color: #f4c37e;
+  background: #332c23;
+}
+.task.failed,
+.task.stopped {
+  border-color: #fb8d94;
+}
+.rank {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+#simulation .rank summary {
+  font-size: 13px;
+  margin: 10px 0;
+}
+.rank b {
+  color: var(--lime);
+}
+.rank p {
+  margin: 4px 0;
+}
+.insightHeading {
+  margin-top: 20px;
+}
+#analytics {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+#analytics > div {
+  border: 1px solid var(--line);
+  padding: 14px;
+}
+#analytics b {
+  display: block;
+  font-size: 20px;
+}
+#analytics small {
+  text-transform: capitalize;
+}
+@media (max-width: 730px) {
+  #analytics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #planSteps {
+    grid-template-columns: 1fr;
+  }
+  .task {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+  }
+}

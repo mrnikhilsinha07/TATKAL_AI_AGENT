@@ -10,6 +10,7 @@
     <script defer src="prep.js"></script>
     <script defer src="profiles.js"></script>
     <script defer src="alerts.js"></script>
+    <script defer src="intelligence.js"></script>
     <script defer src="simulation.js"></script>
     <link rel="stylesheet" href="simulation.css" />
   </head>
@@ -181,6 +182,15 @@
             </h2>
             <span id="mode" class="badge">Connecting</span>
           </div>
+          <div class="modelbar">
+            <label
+              >AI model
+              <select id="model">
+                <option value="">Ollama default</option>
+                <option value="rules">Local rules</option>
+              </select></label
+            ><button id="newChat" type="button">New chat</button>
+          </div>
           <div id="messages" role="log">
             <div class="row">
               <span class="bot"
@@ -250,6 +260,7 @@
                 <label
                   >Preference<select id="preference">
                     <option value="fast">Fastest train</option>
+                    <option value="cheap">Lowest fare</option>
                     <option value="morning">Morning</option>
                     <option value="evening">Evening</option>
                   </select></label
@@ -258,11 +269,22 @@
                   >Simulation<select id="scenario">
                     <option value="normal">Normal service</option>
                     <option value="alternate">First train full</option>
+                    <option value="lost">First hold expires</option>
                     <option value="full">All trains full</option>
                     <option value="decline">Payment declined</option>
                   </select></label
                 >
               </div>
+              <label
+                >Total budget · test credits<input
+                  id="budget"
+                  type="number"
+                  min="1"
+                  max="99999"
+                  step="1"
+                  placeholder="No limit"
+              /></label>
+              <small id="modelNote"></small>
               <details id="roster">
                 <summary id="rosterTitle">Test passengers</summary>
                 <p>
@@ -293,6 +315,8 @@
               <span id="percent">0%</span>
             </div>
             <progress max="100" value="0" id="runProgress"></progress>
+            <div id="planSteps" aria-label="Execution plan"></div>
+            <small id="engine"></small>
             <div id="runSummary" aria-live="polite">
               Launch the agent to search the mock railway site.
             </div>
@@ -305,6 +329,7 @@
                 Confirm simulated payment
               </button>
             </div>
+            <div id="rankings"></div>
             <div id="shots"></div>
             <div class="shortcuts">
               <button id="eventsTab" aria-pressed="true">Execution log</button
@@ -313,6 +338,12 @@
             <div id="events" role="log">Waiting for a run…</div>
           </div>
         </div>
+        <div class="insightHeading">
+          <h3>Booking analytics · all simulations</h3>
+          <button id="clearMemory">Clear agent memory</button>
+        </div>
+        <div id="analytics"></div>
+        <div id="memoryMessage" role="status"></div>
         <details id="archive">
           <summary>Booking history</summary>
           <div id="pastRuns"></div>

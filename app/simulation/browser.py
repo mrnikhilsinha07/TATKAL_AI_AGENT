@@ -36,6 +36,7 @@ async def search(page, run, options, pnr):
             options=options,
             trip=trip,
             profiles=[p.model_dump() for p in run.request.profiles],
+            lose_first=run.request.scenario == "lost",
             decline=run.request.scenario == "decline",
             pnr=pnr,
         ),
@@ -79,7 +80,12 @@ async def workflow(run, options):
                     run.log("Search timed out. Retrying once in the offline simulator.")
             if not options:
                 raise Failure("No simulated services for this route and class.")
+            run.advance("observe")
             for t in options:
+                run.check()
+                if t["over"]:
+                    run.log(f'Skip {t["number"]}: exceeds budget.', decision=True)
+                    continue
                 row = page.locator(f'article[data-number="{t["number"]}"]')
                 seats = int(await row.get_attribute("data-seats"))
                 if seats < len(run.report["party"]):
@@ -89,7 +95,11 @@ async def workflow(run, options):
                     )
                     continue
                 await row.locator("button").click()
+                if await row.get_attribute("data-lost") == "yes":
+                    run.lost(t)
+                    continue
                 run.choose(t)
+                run.log(f'Score {t["score"]}/100 · {t["reason"]}', decision=True)
                 break
             else:
                 raise Failure("No matching train has enough simulated seats.")
@@ -107,6 +117,23 @@ async def workflow(run, options):
             if not (await page.inner_text("#ticket")).startswith(pnr):
                 await run.capture(page, "Declined")
                 raise Failure("Mock payment declined. No ticket issued.")
+            run.advance("evaluate")
+            trip = run.report["trip"]
+            expected = [
+                pnr,
+                f'{trip["source"]} → {trip["destination"]}',
+                f'Service{t["number"]} · {t["name"]}',
+                f'Boarding{trip["journey_date"]} · {t["departure"]} IST',
+                f'Passengers · {trip["travel_class"]}' + ", ".join(run.report["party"]),
+                f'Mock fare{t["fare"]} test credits',
+            ]
+            receipt = await page.locator(
+                "#ticket strong, #ticket .route, #ticket .ticket-grid > div"
+            ).all_text_contents()
+            if receipt != expected:
+                raise Failure(
+                    "Receipt differs from the approved simulation. No ticket issued."
+                )
             await run.finish(page, pnr)
         finally:
             await browser.close()

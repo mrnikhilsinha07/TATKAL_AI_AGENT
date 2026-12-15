@@ -15,7 +15,8 @@ from pydantic import BaseModel, ConfigDict
 from app.journey import now
 from . import storage
 from .browser import workflow
-from .domain import Instruction, Failure, plan, candidates
+from .domain import Instruction, Failure, interpret_request, plan_journey, candidates
+from app.agent import TOOLS, MODEL
 
 lock = threading.RLock()
 active = None
@@ -25,13 +26,24 @@ APPROVAL_SECONDS = 120
 @asynccontextmanager
 async def lifespan(app):
     storage.interrupt_stale()
-    yield
-    with lock:
-        if active and active.report["status"] in {"running", "waiting", "paying"}:
-            active.stop(True)
+    try:
+        yield
+    finally:
+        with lock:
+            closing = active
+            if closing and closing.report["status"] in {"running", "waiting", "paying"}:
+                closing.stop(True)
+        if closing:
+            await asyncio.to_thread(closing.thread.join, 16)
 
 
 router = APIRouter(prefix="/api/simulation", lifespan=lifespan)
+
+
+def task_list(calls):
+    return [
+        dict(name=name, status="pending") for name in (*calls, "observe", "evaluate")
+    ]
 
 
 class Run:
@@ -44,6 +56,7 @@ class Run:
             started=now().isoformat(),
             status="running",
             progress=0,
+            tasks=task_list(TOOLS),
             events=[],
             frames=[],
             scenario=request.scenario,
@@ -65,9 +78,27 @@ class Run:
             self.event(text, decision)
             storage.record(self.report)
 
+    def advance(self, name):
+        with lock:
+            self.check()
+            for step in self.report["tasks"]:
+                if step["status"] in {"running", "waiting"}:
+                    step["status"] = "done"
+                if step["name"] == name:
+                    step["status"] = "running"
+            self.log("Task: " + name.replace("_", " "))
+
+    def mark(self, status):
+        for step in self.report["tasks"]:
+            if step["status"] in {"running", "waiting"}:
+                step["status"] = status
+            elif step["status"] == "pending":
+                step["status"] = "skipped"
+
     def stop(self, emergency):
         if self.report["status"] not in {"running", "waiting", "paying"}:
             raise HTTPException(409, "Run has already ended.")
+        self.mark("stopped")
         self.cancelled.set()
         self.approved.clear()
         self.report.update(
@@ -83,6 +114,18 @@ class Run:
             and not self.loop.is_closed()
         ):
             self.loop.call_soon_threadsafe(self.task.cancel)
+
+    def lost(self, t):
+        with lock:
+            self.check()
+            t.update(eligible=False, seats=0, score=t["score"] - t["parts"]["seats"])
+            t["parts"]["seats"] = 0
+            t["reason"] = t["reason"].rsplit(" · ", 1)[0] + " · Seat hold expired"
+            self.log(
+                f'Hold lost on {t["number"]}. Trying the next eligible service.',
+                decision=True,
+                recovered=True,
+            )
 
     def choose(self, t):
         self.log(
@@ -104,7 +147,15 @@ class Run:
             self.event(stage + " captured.")
             storage.record(self.report, stage, image)
 
+    def mark_waiting(self):
+        for step in self.report["tasks"]:
+            if step["status"] == "running":
+                step["status"] = "waiting"
+
     async def approval(self):
+        with lock:
+            self.check()
+            self.mark_waiting()
         self.deadline = time.monotonic() + APPROVAL_SECONDS
         self.log(
             "Awaiting explicit mock payment approval for up to two minutes.",
@@ -124,7 +175,13 @@ class Run:
                 raise Failure("Approval required.")
             if self.report["trip"]["journey_date"] < now().date().isoformat():
                 raise Failure("Journey date has passed.")
+            if (
+                self.report["budget"] is not None
+                and self.report["fare"] > self.report["budget"]
+            ):
+                raise Failure("Fare exceeds the approved budget.")
             final = copy.deepcopy(self.report)
+            final["tasks"][-1]["status"] = "done"
             final.update(status="confirmed", progress=100, pnr=pnr)
             final["frames"].append("Confirmation")
             final["events"].append(
@@ -137,36 +194,76 @@ class Run:
             storage.issue(final, image)
             self.report = final
 
+    async def plan_tool(self):
+        self.trip, self.preference, self.budget = plan_journey(
+            self.request, self.fields
+        )
+        self.log(
+            f"{self.mode}: {self.trip.source} → {self.trip.destination}, {self.trip.journey_date}, {self.trip.travel_class}.",
+            trip=self.trip.model_dump(mode="json"),
+            budget=self.budget,
+            preference=self.preference,
+            progress=8,
+        )
+
+    async def passenger_tool(self):
+        party = [p.alias for p in self.request.profiles[: self.trip.passengers]]
+        self.log("Auto-selected " + ", ".join(party) + ".", decision=True, party=party)
+
+    async def search_tool(self):
+        with storage.ledger() as db:
+            occupied = storage.inventory(db, self.report)
+        self.options = candidates(
+            self.trip, self.preference, self.request.scenario, occupied, self.budget
+        )
+        self.log(
+            f"Rank by {self.preference}, fare, timing and seat count. "
+            + (f"Cap: {self.budget} credits." if self.budget else "No budget cap."),
+            decision=True,
+            recommendations=self.options,
+            progress=14,
+        )
+        if not self.options:
+            raise Failure("No simulated services for this route and class.")
+        if all(t["over"] for t in self.options):
+            minimum = min(t["fare"] for t in self.options)
+            raise Failure(
+                f"No train within budget. Minimum is {minimum} test credits for this party."
+            )
+
+    async def reservation_tool(self):
+        with storage.ledger() as db:
+            storage.inventory(db, self.report)
+        self.log("Starting isolated Chromium. Simulated inventory only.")
+        async with asyncio.timeout(APPROVAL_SECONDS + 60):
+            await workflow(self, self.options)
+
     async def execute(self):
         self.loop = asyncio.get_running_loop()
         self.task = asyncio.current_task()
-        self.check()
-        trip, preference, mode = await asyncio.to_thread(plan, self.request)
-        party = [p.alias for p in self.request.profiles[: trip.passengers]]
-        self.log(
-            f"{mode}: {trip.source} → {trip.destination}, {trip.journey_date}, {trip.travel_class}.",
-            trip=trip.model_dump(mode="json"),
-            party=party,
-            progress=8,
+        self.advance("plan_journey")
+        self.fields, self.mode, calls = await asyncio.to_thread(
+            interpret_request, self.request
         )
-        with storage.ledger() as db:
-            options = candidates(
-                trip,
-                preference,
-                self.request.scenario,
-                storage.inventory(db, self.report),
+        # Tools share validated state. Model output never specifies URLs,
+        # browser selectors, payment approval, functions or arbitrary arguments.
+        tools = {
+            "plan_journey": self.plan_tool,
+            "select_passengers": self.passenger_tool,
+            "search_trains": self.search_tool,
+            "reserve_simulated": self.reservation_tool,
+        }
+        with lock:
+            self.check()
+            self.report["tasks"] = task_list(calls)
+            self.report["model"] = (
+                (self.request.model or MODEL)
+                if self.mode == "Ollama"
+                else "Local rules"
             )
-        self.log(
-            "Auto-selected "
-            + ", ".join(party)
-            + ". Rank by "
-            + (trip.train or preference)
-            + ", then duration.",
-            decision=True,
-        )
-        self.log("Starting isolated Chromium. Simulated inventory only.")
-        async with asyncio.timeout(APPROVAL_SECONDS + 60):
-            await workflow(self, options)
+        for name in calls:
+            self.advance(name)
+            await tools[name]()
 
     def worker(self):
         global active
@@ -192,6 +289,7 @@ class Run:
             with lock:
                 active = None
                 if reason and self.report["status"] not in {"stopped", "confirmed"}:
+                    self.mark("failed")
                     self.log(reason, status="failed", reason=reason)
 
 
@@ -209,7 +307,8 @@ def start(request: Instruction):
         run = Run(request)
         run.log("Validating journey and test roster.")
         active = run
-        threading.Thread(target=run.worker, daemon=True).start()
+        run.thread = threading.Thread(target=run.worker, daemon=True)
+        run.thread.start()
         return {"id": run.report["id"]}
 
 
@@ -219,6 +318,7 @@ def runs():
         return {
             "active": active.report["id"] if active else None,
             "runs": storage.history(),
+            "analytics": storage.analytics(),
         }
 
 
@@ -236,6 +336,9 @@ def control(key: str, command: str, body: Control):
                 raise HTTPException(
                     409, "Explicit confirmation required at the payment step."
                 )
+            for task in active.report["tasks"]:
+                if task["status"] == "waiting":
+                    task["status"] = "running"
             active.log(
                 "User approved test credits. No real charge.",
                 status="paying",
@@ -260,3 +363,14 @@ def frame(key: str, stage: str):
     return Response(
         row[0], media_type="image/jpeg", headers={"Cache-Control": "no-store"}
     )
+
+
+@router.post("/clear")
+def clear(body: Control):
+    with lock:
+        if active or not body.confirm:
+            raise HTTPException(
+                409, "Finish the active simulation and explicitly confirm memory reset."
+            )
+        storage.clear_memory()
+        return {"cleared": True}

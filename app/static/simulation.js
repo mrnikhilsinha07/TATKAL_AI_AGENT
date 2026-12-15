@@ -126,6 +126,7 @@
     stopped: "Stopped",
   };
   function view(run) {
+    showPlan(run);
     $("percent").textContent = run.progress + "%";
     $("runProgress").value = run.progress;
     $("runTitle").textContent = titles[run.status];
@@ -146,7 +147,7 @@
             j.travel_class,
         ),
       );
-      summary.append(node("div", run.party.join(", ")));
+      if (run.party) summary.append(node("div", run.party.join(", ")));
     }
     if (run.train)
       summary.append(
@@ -241,6 +242,9 @@
         $("simError").textContent = "";
       active = data.active;
       latest = data.runs;
+      showAnalytics(data.analytics);
+      $("clearMemory").disabled = !!active || loading;
+      if (!latest.length && $("runProgress").value > 0) location.reload();
       render();
     } catch {
       $("simError").textContent = "Agent unavailable. Reconnecting…";
@@ -281,12 +285,15 @@
     if (active || loading) return;
     try {
       const profiles = saveProfiles();
+      saveSettings();
       loading = true;
       $("startAgent").disabled = true;
       badge("runState", "Starting");
       post("", {
         message: $("instruction").value,
         preference: $("preference").value,
+        model: $("model").value || null,
+        budget: $("budget").value ? Number($("budget").value) : null,
         scenario: $("scenario").value,
         profiles,
       });
@@ -301,5 +308,6 @@
     $("approval").hidden = true;
     post("approve", { confirm: true });
   };
+  showPlan({});
   poll();
 })();

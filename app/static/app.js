@@ -186,18 +186,32 @@ chat.onsubmit = async (e) => {
   input.disabled = true;
   const token = revision;
   try {
-    const { fields: data, mode } = await api("chat", { message });
+    const {
+      fields: patch,
+      mode,
+      context,
+      missing,
+    } = await api("chat", {
+      message,
+      model: $("model").value || null,
+      context: conversation,
+    });
+    const { budget, preference, ...data } = patch;
     badge("mode", mode, mode === "Ollama");
     if (token !== revision) {
       pending.textContent =
         "Your form changed. Send the request again to apply it.";
       return;
     }
-    if (!Object.keys(data).length) {
+    if (!Object.keys(patch).length) {
       pending.textContent =
         "Try “Patna to Delhi tomorrow in sleeper”. I can prepare details but can’t check live availability.";
       return;
     }
+    conversation = context;
+    if (budget) $("budget").value = budget;
+    if (preference) $("preference").value = preference;
+    if (preference || budget) saveSettings();
     if (data.source || data.destination || data.journey_date)
       data.origin_date = null;
     if (data.source || data.destination) data.train ??= "";
@@ -205,11 +219,15 @@ chat.onsubmit = async (e) => {
     fill(data);
     pending.textContent =
       "Updated " +
-      Object.entries(data)
+      Object.entries(patch)
         .filter(([, v]) => v)
         .map(([k, v]) => k.replace("_", " ") + " to " + v)
         .join(", ") +
-      ". Review all fields before saving.";
+      (missing.length
+        ? ". Please provide " +
+          missing.map((x) => x.replace("_", " ")).join(", ") +
+          "."
+        : ". Review your journey before saving or using it in the agent.");
     log("Journey draft updated using " + mode);
   } catch (err) {
     pending.textContent = err.message;
@@ -223,10 +241,7 @@ async function statusCheck() {
   try {
     const s = await api("status");
     offset = Date.parse(s.now) - Date.now();
-    badge("mode", s.connected ? "Ollama" : "Local rules", s.connected);
-    $("mode").title = s.connected
-      ? "Ollama model available"
-      : "Ollama unavailable. Built-in parser active.";
+    await loadModels();
   } catch {
     badge("mode", "Offline");
   }
