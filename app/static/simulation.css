@@ -1,0 +1,189 @@
+#simulation {
+  border-color: #384c41;
+  background: linear-gradient(120deg, #15211f, var(--panel) 45%);
+}
+.sim-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 26px;
+}
+.sim-grid > * {
+  min-width: 0;
+}
+.sandbox-note {
+  font-size: 12px;
+  color: var(--lime);
+  margin-bottom: 18px;
+}
+#instruction {
+  border: 1px solid #344050;
+  border-radius: 10px;
+  width: 100%;
+  padding: 12px;
+  background: #0d121b;
+  color: white;
+  font: 14px/1.5 system-ui;
+  resize: vertical;
+  margin-top: 7px;
+}
+#instruction:focus {
+  outline: 1px solid var(--lime);
+}
+.shortcuts,
+.stop-row,
+#shots,
+.fixture {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 8px 0 16px;
+  align-items: center;
+}
+#simulation button:not(.primary) {
+  font-size: 13px;
+}
+#simulation button:disabled {
+  opacity: 0.42;
+  cursor: default;
+  text-decoration: none;
+}
+#simulation .stop-row button,
+#simulation #shots button {
+  border: 1px solid #435068;
+  border-radius: 8px;
+  padding: 9px 13px;
+  color: #dce3f4;
+}
+#simulation .stop-row button {
+  flex: 1;
+}
+#simulation #emergency {
+  background: #3e202b;
+  color: #ffadb2;
+  border-color: #86404a;
+}
+#simulation summary {
+  color: #e0e9fa;
+  font-weight: 550;
+}
+.console {
+  padding: 20px;
+  border-radius: 14px;
+  background: #0c121c;
+  border: 1px solid var(--line);
+}
+.console .heading {
+  margin-bottom: 10px;
+}
+.console h2 {
+  font-size: 16px;
+}
+#percent,
+#runSummary b {
+  color: var(--lime);
+}
+#runSummary {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+#runProgress {
+  width: 100%;
+  accent-color: var(--lime);
+  height: 9px;
+  margin-bottom: 14px;
+}
+#events,
+#pastRuns {
+  max-height: 260px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#events {
+  color: #b8c6de;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#events div {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+#events time {
+  margin-right: 8px;
+  font-variant-numeric: tabular-nums;
+}
+#simulation [aria-pressed="false"] {
+  color: var(--muted);
+}
+#simulation #shots {
+  gap: 6px;
+}
+#simulation #shots button {
+  font-size: 11px;
+  padding: 6px 9px;
+}
+#approval {
+  background: #202f25;
+  padding: 12px;
+  border-radius: 10px;
+  margin: 10px 0;
+}
+#approval p {
+  margin: 0;
+  color: #e2f5d0;
+}
+#viewer {
+  background: #101827;
+  border: 1px solid #44536d;
+  border-radius: 14px;
+  max-width: min(96vw, 1000px);
+}
+#viewer::backdrop {
+  background: #000b;
+}
+#viewer img {
+  display: block;
+  width: 100%;
+}
+.fixture {
+  gap: 6px;
+}
+.fixture label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.fixture label:not(:first-child) {
+  flex: 1;
+  min-width: 74px;
+  font-size: 12px;
+  display: block;
+}
+.fixture label:last-child {
+  flex: 1.45;
+}
+@media (max-width: 950px) {
+  .sim-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 730px) {
+  .bar nav {
+    overflow-x: auto;
+    gap: 12px;
+    white-space: nowrap;
+  }
+  .console {
+    padding: 12px;
+  }
+  .fixture {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-top: 1px solid var(--line);
+    padding: 8px 0;
+  }
+}
+#simulation .primary:disabled {
+  opacity: 1;
+  color: #b7c9bd;
+  background: #2e4136;
+}

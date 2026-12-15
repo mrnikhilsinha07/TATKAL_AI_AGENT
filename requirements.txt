@@ -4,3 +4,4 @@ pydantic==2.14.4
 pytest==9.2.0
 uvicorn==0.57.0
 tzdata>=2024.1; sys_platform == "win32"
+playwright==1.62.0

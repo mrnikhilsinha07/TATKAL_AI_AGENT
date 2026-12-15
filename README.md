@@ -1,14 +1,14 @@
 # TATKAL AI AGENT
 
-Phase 3 is a single-user journey planner with a responsive FastAPI dashboard.
+Phase 4 is a single-user journey planner with a responsive FastAPI dashboard.
 It prepares a draft and calculates the scheduled Tatkal opening time. It has
 no live train, fare, availability, or reservation feed. Station and train
 inputs are checked for format only. Verify eligibility and schedules on IRCTC.
-Bookings, CAPTCHA, OTP and payment stay under manual user control.
+Real bookings, CAPTCHA, OTP and payment stay under manual user control.
 
 ## Run locally
 
-For automatic setup, install Python 3.12 and extract the entire ZIP. On Windows double-click Start-Tatkal.bat. On macOS or Linux run python3 start_local.py in this folder. First launch needs internet for dependencies. Keep the terminal open while using the dashboard. No ChatGPT login is required.
+For automatic setup, install Python 3.12 and extract the entire ZIP. On Windows double-click Start-Tatkal.bat. On macOS or Linux run python3 start_local.py in this folder. First launch needs internet for Python packages and the Playwright Chromium download unless a system chromium executable is available. Keep the terminal open while using the dashboard. No ChatGPT login is required.
 
 ### Manual setup
 
@@ -19,6 +19,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m pip check
+python -m playwright install chromium
 python -m pytest -q
 python -m uvicorn app.main:app --host 127.0.0.1 --port 3000
 ```
@@ -27,8 +28,54 @@ For Windows PowerShell use `py -3.12 -m venv .venv` and
 `.\.venv\Scripts\Activate.ps1` for the first two steps. Open
 http://127.0.0.1:3000/ for the dashboard or /docs for the API. Stop with Ctrl+C.
 For an authenticated cloud preview bind to 0.0.0.0 on port 3000.
-Keep access private. Saved journeys are shared per database
-and no app-level login.
+Keep access private. Use one server process and one user. All dashboard clients share journey and simulator data and can control the same run. The app has no login.
+
+## Run a simulation
+
+1. Open **Agent** in the dashboard. Choose **Use example** or type
+   “New Delhi to Mumbai tomorrow in 3A for two passengers”. You can also
+   import the journey form. Only explicitly selected sample train numbers
+   are copied from the form.
+2. In **Test profiles**, enable up to four fictional aliases and save them.
+   The first enabled profiles are selected in order. This roster is local to
+   the browser and deliberately separate from the encrypted passenger vault.
+   Only enter fictional data. The simulator never asks for credentials.
+3. Choose a preference and scenario. **First train full** demonstrates
+   a fallback. **All trains full** ends before payment. **Payment declined**
+   simulates a failed payment after approval. **Normal service** uses
+   simulated inventory. Select **Start Agent**.
+4. Check **Decisions** and the stage screenshots. At the gateway, review the
+   train, date, test passengers and credits. Select **Confirm simulated payment**
+   within two minutes to receive a SIM-prefixed PNR. No funds move.
+   Approval remains pending across reloads. **Stop Agent** cancels at a
+   checkpoint. **Emergency stop** also cancels the running browser task.
+   Neither action reverses an already committed ticket.
+5. Inspect previous runs in **Booking history**. For another successful test,
+   change the date, route or party. A test alias can only book a given route
+   and boarding date once, including on alternative trains.
+
+### Simulator boundaries and reliability
+
+The browser loads app/simulation/rail.html from memory at one fixed loopback
+URL in an offline Playwright context. Other requests are aborted and service
+workers are disabled. There is no configurable target URL. The simulator
+does not open the manual IRCTC link. Local Ollama is optional for extracting
+instructions. Deterministic rules validate the trip and rank matching
+services by requested sample number, departure preference and duration.
+Use station names or codes from the sample catalog, an explicit date or
+relative day, and SL, 3A, 2A or CC. Passenger count defaults to one.
+Simulations run immediately without waiting for the real Tatkal window.
+
+Each sample train starts with four simulated seats per date and class.
+Credits are fictional. SQLite checks passenger overlap and capacity again
+when it commits the ticket, PNR, report and final screenshot together.
+Search can retry once on timeout. Payment is never retried. Browser actions
+have a 4.5 second timeout and the workflow has a three-minute limit.
+Restarting the server marks incomplete runs failed. Run history shows the
+latest 50 entries. Logs and JPEG stage captures persist in the local
+database without automatic deletion or encryption. The raw instruction
+is not part of the stored report. Use a separate TATKAL_DB file for an
+independent practice ledger.
 
 ## Plan a journey
 
@@ -70,11 +117,9 @@ nothing about remaining seats. The form accepts 1–4 passengers.
 ## Optional browser regression test
 
 With the virtual environment active, run these commands from the project root.
-The test uses an isolated database, Chromium and simulated notifications.
+The test uses an isolated database, Chromium and simulated notifications. It also launches the offline agent through the dashboard, checks manual approval, duplicates and emergency stop. The pytest suite uses Chromium too. On Linux systems missing browser libraries use the official Playwright installation guidance for your distribution.
 
 ```bash
-python -m pip install playwright
-python -m playwright install chromium
 python tests/browser/dashboard.py
 ```
 
@@ -101,6 +146,12 @@ if the model is absent, times out or returns invalid data.
 | GET /api/catalog | Mock stations and train schedules |
 | GET /api/journeys | Stored journeys with opening times |
 | DELETE /api/journeys/{key} | Remove a saved journey |
+| GET /api/simulation/runs | Current run ID and recent reports with decisions |
+| POST /api/simulation/runs | Start one simulation with message, profiles, preference and scenario |
+| POST /api/simulation/runs/{id}/approve | Approve the waiting run with `{"confirm":true}` |
+| POST /api/simulation/runs/{id}/stop | Request stop with `{}` |
+| POST /api/simulation/runs/{id}/emergency | Cancel immediately with `{}` |
+| GET /api/simulation/frames/{id}/{stage} | View a captured JPEG |
 
 app/main.py registers routes and static assets. app/api/planner.py handles
 HTTP and SQLite. app/agent.py extracts preferences and app/journey.py

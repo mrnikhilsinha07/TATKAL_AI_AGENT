@@ -10,6 +10,8 @@
     <script defer src="prep.js"></script>
     <script defer src="profiles.js"></script>
     <script defer src="alerts.js"></script>
+    <script defer src="simulation.js"></script>
+    <link rel="stylesheet" href="simulation.css" />
   </head>
   <body>
     <header>
@@ -26,7 +28,8 @@
               <use href="icons.svg#layout-dashboard" />
             </svg>
             Dashboard</a
-          ><a href="#prepare">Prepare</a><a href="#schedule">Schedule</a
+          ><a href="#simulation">Agent</a><a href="#prepare">Prepare</a
+          ><a href="#schedule">Schedule</a
           ><a href="#activity"
             ><svg aria-hidden="true"><use href="icons.svg#activity" /></svg>
             Activity log</a
@@ -217,6 +220,108 @@
         </section>
       </div>
       <datalist id="stations"></datalist>
+      <section id="simulation" class="panel extra">
+        <div class="heading">
+          <h2>
+            <svg><use href="icons.svg#bot" /></svg>Booking agent
+          </h2>
+          <span class="badge" id="runState" role="status">Idle</span>
+        </div>
+        <div class="sim-grid">
+          <div>
+            <div class="sandbox-note">
+              LOCAL SIMULATION · No real reservations or charges
+            </div>
+            <form id="launch">
+              <label
+                >Journey instruction<textarea
+                  required
+                  id="instruction"
+                  maxlength="300"
+                  rows="3"
+                  placeholder="New Delhi to Mumbai tomorrow in 3A for two passengers"
+                ></textarea>
+              </label>
+              <div class="shortcuts">
+                <button type="button" id="demoTrip">Use example</button
+                ><button type="button" id="draftTrip">Use journey above</button>
+              </div>
+              <div class="pair">
+                <label
+                  >Preference<select id="preference">
+                    <option value="fast">Fastest train</option>
+                    <option value="morning">Morning</option>
+                    <option value="evening">Evening</option>
+                  </select></label
+                >
+                <label
+                  >Simulation<select id="scenario">
+                    <option value="normal">Normal service</option>
+                    <option value="alternate">First train full</option>
+                    <option value="full">All trains full</option>
+                    <option value="decline">Payment declined</option>
+                  </select></label
+                >
+              </div>
+              <details id="roster">
+                <summary id="rosterTitle">Test passengers</summary>
+                <p>
+                  Fictional profiles only. The agent takes enabled passengers in
+                  order. Saved separately in this browser, outside the encrypted
+                  vault.
+                </p>
+                <div id="fixtures"></div>
+                <button type="button" id="saveRoster">
+                  Save test profiles
+                </button>
+              </details>
+              <p>
+                Use sample routes only. Never enter passenger names or
+                credentials.
+              </p>
+              <button id="startAgent" class="primary">Start Agent</button>
+            </form>
+            <div class="stop-row">
+              <button id="stopAgent" disabled>Stop Agent</button
+              ><button id="emergency" disabled>Emergency stop</button>
+            </div>
+            <p id="simError" role="alert"></p>
+          </div>
+          <div class="console">
+            <div class="heading">
+              <h2 id="runTitle">Ready to simulate</h2>
+              <span id="percent">0%</span>
+            </div>
+            <progress max="100" value="0" id="runProgress"></progress>
+            <div id="runSummary" aria-live="polite">
+              Launch the agent to search the mock railway site.
+            </div>
+            <div id="approval" hidden>
+              <p>
+                Review this simulation within two minutes. No real money will
+                move.
+              </p>
+              <button class="primary" id="approve">
+                Confirm simulated payment
+              </button>
+            </div>
+            <div id="shots"></div>
+            <div class="shortcuts">
+              <button id="eventsTab" aria-pressed="true">Execution log</button
+              ><button id="decisionsTab" aria-pressed="false">Decisions</button>
+            </div>
+            <div id="events" role="log">Waiting for a run…</div>
+          </div>
+        </div>
+        <details id="archive">
+          <summary>Booking history</summary>
+          <div id="pastRuns"></div>
+        </details>
+        <dialog id="viewer">
+          <button id="dismiss">Close screenshot</button
+          ><img alt="Captured simulated railway booking stage" id="preview" />
+        </dialog>
+      </section>
       <section id="compare" class="panel extra">
         <div class="heading">
           <h2>

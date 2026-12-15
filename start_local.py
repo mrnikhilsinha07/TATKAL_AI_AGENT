@@ -1,6 +1,8 @@
 """Start the planner on this computer only."""
+
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import threading
@@ -38,10 +40,26 @@ def main():
     requirements = Path("requirements.txt").read_bytes()
     marker = env / "installed-requirements.txt"
     if not marker.exists() or marker.read_bytes() != requirements:
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "-r", "requirements.txt"])
+        subprocess.check_call(
+            [sys.executable, "-m", "pip", "install", "-r", "requirements.txt"]
+        )
         marker.write_bytes(requirements)
 
     import uvicorn
+    from playwright.sync_api import sync_playwright
+
+    if not shutil.which("chromium"):
+        with sync_playwright() as pw:
+            installed = Path(pw.chromium.executable_path).is_file()
+        if not installed:
+            print("Installing Chromium for the offline booking simulator…", flush=True)
+            result = subprocess.run(
+                [sys.executable, "-m", "playwright", "install", "chromium"]
+            )
+            if result.returncode:
+                print(
+                    "Chromium installation failed. The planner can still run. Retry installation before starting the agent."
+                )
 
     print(f"Open {URL} on this computer. Press Ctrl+C to stop.", flush=True)
     if "--no-browser" not in sys.argv:

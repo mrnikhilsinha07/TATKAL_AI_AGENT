@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+  />
+  <title>Practice Rail · Simulation</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0e1726;
+      color: #eff6ff;
+      font: 18px system-ui;
+    }
+    header {
+      background: #223348;
+      display: flex;
+      justify-content: space-between;
+      padding: 20px 42px;
+    }
+    b,
+    small {
+      color: #c0f674;
+    }
+    main {
+      width: 92%;
+      margin: 26px auto;
+    }
+    h1 {
+      font-size: 28px;
+    }
+    label,
+    article {
+      display: block;
+      border: 1px solid #405369;
+      background: #192639;
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 10px;
+    }
+    input,
+    button {
+      font: inherit;
+      padding: 8px;
+      border: none;
+      border-radius: 7px;
+      margin: 4px;
+    }
+    input {
+      background: #fff;
+      color: #142232;
+      max-width: 220px;
+    }
+    button {
+      background: #c0f674;
+      color: #112317;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.4;
+    }
+    article button {
+      float: right;
+    }
+    article {
+      min-height: 80px;
+    }
+
+    #ticket,
+    #summary {
+      padding: 24px;
+      border-radius: 16px;
+      border-top: 4px solid #c0f674;
+    }
+    #ticket strong {
+      letter-spacing: 2px;
+      color: #c0f674;
+    }
+    .route {
+      font-size: 26px;
+      font-weight: 600;
+      margin: 12px 0;
+    }
+    .ticket-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      padding-top: 16px;
+      border-top: 1px dashed #607287;
+    }
+    .ticket-grid small {
+      display: block;
+      color: #b5c2d6;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+    #receipt p {
+      color: #b5c2d6;
+    }
+  </style>
+  <header>
+    <b>Practice Rail</b><small>OFFLINE SIMULATION · NO REAL MONEY</small>
+  </header>
+  <main>
+    <section id="search">
+      <h1>Find a train</h1>
+      <label>From <input id="from" /> To <input id="to" /></label>
+      <label
+        >Boarding <input id="date" type="date" /> Class <input id="cabin"
+      /></label>
+      <button id="find">Search sample trains</button>
+    </section>
+    <section id="results" hidden>
+      <h1>Simulated availability</h1>
+      <div id="trains"></div>
+    </section>
+    <section id="passengers" hidden>
+      <h1>Select test passengers</h1>
+      <div id="people"></div>
+      <button id="continue" disabled>Continue</button>
+    </section>
+    <section id="gateway" hidden>
+      <h1>Mock payment gateway</h1>
+      <article id="summary"></article>
+      <p>Approval required on the agent dashboard. No funds will move.</p>
+      <button id="pay">Pay with test credits</button>
+    </section>
+    <section id="receipt" hidden>
+      <h1 id="outcome"></h1>
+      <article id="ticket"></article>
+      <p>Training record only · Invalid for travel</p>
+    </section>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id);
+    function show(id) {
+      for (const panel of document.querySelectorAll("section"))
+        panel.hidden = panel.id !== id;
+    }
+    function setup({ options, trip, profiles, decline, pnr }) {
+      let chosen;
+      const list = el("people");
+      for (const p of profiles) {
+        const label = document.createElement("label");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.value = p.alias;
+        label.append(
+          box,
+          p.alias + " · " + p.age + " · " + p.gender + " · " + p.berth,
+        );
+        list.append(label);
+      }
+      const selected = () =>
+        Array.from(list.querySelectorAll(":checked"), (box) => box.value);
+      list.onchange = () =>
+        (el("continue").disabled = selected().length !== trip.passengers);
+      el("find").onclick = () => {
+        if (el("date").value !== trip.journey_date) return;
+        for (const t of options) {
+          if (
+            t.source !== el("from").value ||
+            t.destination !== el("to").value ||
+            !t.classes.includes(el("cabin").value)
+          )
+            continue;
+          const card = document.createElement("article"),
+            button = document.createElement("button");
+          button.disabled = t.seats < trip.passengers;
+          button.textContent = "Choose " + t.number;
+          button.onclick = () => {
+            chosen = t;
+            show("passengers");
+          };
+          card.dataset.number = t.number;
+          card.dataset.seats = t.seats;
+          card.append(
+            button,
+            t.name +
+              " · " +
+              t.departure +
+              " IST · " +
+              t.minutes +
+              " min · " +
+              t.seats +
+              " seats",
+          );
+          el("trains").append(card);
+        }
+        show("results");
+      };
+      el("continue").onclick = () => {
+        const route = document.createElement("div");
+        route.className = "route";
+        route.textContent = trip.source + " → " + trip.destination;
+        const grid = document.createElement("div");
+        grid.className = "ticket-grid";
+        for (const [title, value] of [
+          ["Service", chosen.number + " · " + chosen.name],
+          ["Boarding", trip.journey_date + " · " + chosen.departure + " IST"],
+          ["Passengers · " + trip.travel_class, selected().join(", ")],
+          ["Mock fare", chosen.fare + " test credits"],
+        ]) {
+          const cell = document.createElement("div"),
+            label = document.createElement("small");
+          label.textContent = title;
+          cell.append(label, value);
+          grid.append(cell);
+        }
+        el("summary").replaceChildren(route, grid);
+        show("gateway");
+      };
+      el("pay").onclick = () => {
+        el("outcome").textContent = decline
+          ? "Simulated payment declined"
+          : "Simulated booking confirmed";
+        if (decline) el("ticket").textContent = "No ticket issued.";
+        else {
+          const code = document.createElement("strong");
+          code.textContent = pnr;
+          el("ticket").replaceChildren(code, ...el("summary").children);
+        }
+        show("receipt");
+      };
+    }
+  </script>
+</html>
