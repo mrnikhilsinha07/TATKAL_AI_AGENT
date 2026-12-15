@@ -1,6 +1,6 @@
 # TATKAL AI AGENT
 
-Phase 5 is a single-user journey planner with a responsive FastAPI dashboard.
+Phase 6 is a single-user journey planner with a responsive FastAPI dashboard.
 It prepares a draft and calculates the scheduled Tatkal opening time. It has
 no live train, fare, availability, or reservation feed. Station and train
 inputs are checked for format only. Verify eligibility and schedules on IRCTC.
@@ -8,7 +8,7 @@ Real bookings, CAPTCHA, OTP and payment stay under manual user control.
 
 ## Run locally
 
-For automatic setup, install Python 3.12 and extract the entire ZIP. On Windows double-click Start-Tatkal.bat. On macOS or Linux run python3 start_local.py in this folder. First launch needs internet for Python packages and the Playwright Chromium download unless a system chromium executable is available. Keep the terminal open while using the dashboard. No ChatGPT login is required.
+For automatic setup, install Python 3.12 and extract the entire ZIP. On Windows double-click Start-Tatkal.bat. On macOS or Linux run python3 start_local.py in this folder. First launch needs internet for Python packages and the Playwright Chromium download unless a system chromium executable is available. Keep the terminal open while using the dashboard. No ChatGPT account, OpenAI key or Ollama installation is required. The launcher checks installed versions and dependency consistency on each start. After setup you can use local rules offline.
 
 ### Manual setup
 
@@ -27,8 +27,18 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 3000
 For Windows PowerShell use `py -3.12 -m venv .venv` and
 `.\.venv\Scripts\Activate.ps1` for the first two steps. Open
 http://127.0.0.1:3000/ for the dashboard or /docs for the API. Stop with Ctrl+C.
-For an authenticated cloud preview bind to 0.0.0.0 on port 3000.
+The dashboard and API accept loopback traffic only. Use the exact address above on the computer running the server. Public previews, LAN access and cross-origin requests are blocked.
 Keep access private. Use one server process and one user. All dashboard clients share journey and simulator data and can control the same run. The app has no login.
+
+## Local setup and troubleshooting
+
+1. Download [Python 3.12](https://www.python.org/downloads/) for your platform. On Windows use 64-bit Python with the launcher enabled. Extract the ZIP into a private, writable folder outside shared drives. Do not run from inside the ZIP.
+2. Run `Start-Tatkal.bat --check` in Windows Command Prompt or `python3 start_local.py --check` on Linux/macOS to check and repair packages and locate Chromium. Internet is needed for missing downloads. If the virtual environment is damaged, stop the server, rename only the .venv folder and relaunch.
+3. If the page does not open, keep the terminal running, check http://127.0.0.1:3000/health and use the same browser profile and address as before. Close a previous instance with Ctrl+C if port 3000 is busy. Use `--no-browser` to suppress automatic opening.
+4. If simulation fails to launch, activate the environment and run `python -m playwright install chromium`. Check OS library requirements on Linux. If the database is unavailable, verify disk space and write permissions. Do not delete journey.db to troubleshoot.
+5. Keep the database and backups in a private account folder. Enable disk encryption. The vault locks after roughly ten idle minutes or on page exit. Save the passphrase separately. Browser data and database backups are independent.
+
+See [the Phase 6 security and performance report](SECURITY_PERFORMANCE.md) for results, scope and limitations.
 
 ## Plan with the agent
 
@@ -163,10 +173,12 @@ python tests/browser/dashboard.py
 
 ## Optional Ollama
 
-With Ollama installed, start `ollama serve` if needed and run
+Install the official [Ollama package](https://ollama.com/download) for your OS. On Windows start the installed app. In a terminal verify `ollama --version`. To run the service manually, start `ollama serve` if needed and run
 `ollama pull llama3.2:3b` in a second terminal. To use another installed
 model, set OLLAMA_MODEL to its exact name including tag before starting
 FastAPI. The server contacts 127.0.0.1:11434 on the same machine.
+Check `ollama list` and select the exact local tag on the dashboard.
+For a persistent session default set `$env:OLLAMA_MODEL="llama3.2:3b"` in PowerShell or `export OLLAMA_MODEL=llama3.2:3b` in a POSIX shell, then launch from the same terminal. Choose Local rules to skip inference. If discovery fails, check that the service is running locally and refresh after downloading a model.
 The chat sends journey text to the local model for structured extraction.
 Do not enter credentials or payment information. Local rules remain available
 if the model is absent, times out or returns invalid data.

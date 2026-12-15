@@ -42,7 +42,7 @@ class Failure(Exception):
 
 def interpret_request(request):
     text = request.message.lower()
-    if re.search(r"\b(?:password|otp|cvv|card|pin|upi|https?)\b|\d{6,}", text):
+    if agent.sensitive(text):
         raise Failure("Use a journey instruction only. Never enter credentials.")
     if re.search(
         r"(?<!\w)(?:-\d+|\d+\.\d+)\s*(passenger|seat|adult|ticket|people)", text

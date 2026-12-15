@@ -1,20 +1,19 @@
 """Single-user SQLite ledger. Never persist raw prompts or vault records."""
 
 import json
-import os
-import sqlite3
-from contextlib import contextmanager, closing
+from uuid import uuid4
+from contextlib import contextmanager
+from app.db import connection
 
 from .domain import Failure
 
 
 @contextmanager
 def ledger():
-    with closing(
-        sqlite3.connect(os.getenv("TATKAL_DB", "journey.db"), timeout=3)
-    ) as db, db:
+    with connection() as db:
         db.executescript("""
           CREATE TABLE IF NOT EXISTS simulations(id TEXT PRIMARY KEY, report TEXT NOT NULL);
+          CREATE INDEX IF NOT EXISTS run_totals ON simulations(json_extract(report,'$.status'),coalesce(json_extract(report,'$.fare'),0));
           CREATE TABLE IF NOT EXISTS frames(run TEXT, stage TEXT, image BLOB, PRIMARY KEY(run,stage));
           CREATE TABLE IF NOT EXISTS tickets(
             route TEXT, day TEXT, passenger TEXT, train TEXT, cabin TEXT, run TEXT,
@@ -23,7 +22,12 @@ def ledger():
         yield db
 
 
+revision = uuid4().hex
+
+
 def persist(db, report):
+    global revision
+    revision = uuid4().hex
     db.execute(
         "INSERT INTO simulations VALUES (?,?) ON CONFLICT(id) DO UPDATE SET report=excluded.report",
         (report["id"], json.dumps(report)),
@@ -130,6 +134,8 @@ def analytics():
 
 
 def clear_memory():
+    global revision
+    revision = uuid4().hex
     with ledger() as db:
         db.execute("BEGIN IMMEDIATE")
         for table in ("frames", "simulations", "tickets", "journeys", "preferences"):

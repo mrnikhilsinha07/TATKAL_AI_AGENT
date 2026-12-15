@@ -8,7 +8,7 @@ import threading
 import time
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response, Request
 from playwright.async_api import Error as BrowserError
 from pydantic import BaseModel, ConfigDict
 
@@ -283,7 +283,7 @@ class Run:
         except asyncio.CancelledError:
             reason = "Simulation cancelled."
         except Exception:
-            logging.exception("Simulator failed")
+            logging.error("Simulator failed unexpectedly")
             reason = "Simulation error. Check local server logs."
         finally:
             with lock:
@@ -313,8 +313,13 @@ def start(request: Instruction):
 
 
 @router.get("/runs")
-def runs():
+def runs(request: Request, response: Response):
     with lock:
+        # Writes and transitions are serialized by this same lock.
+        tag = f'W/"{storage.revision}-{int(active is not None)}"'
+        if request.headers.get("if-none-match") == tag:
+            return Response(status_code=304, headers={"ETag": tag})
+        response.headers["ETag"] = tag
         return {
             "active": active.report["id"] if active else None,
             "runs": storage.history(),

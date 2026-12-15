@@ -25,7 +25,7 @@ function saveSettings() {
 $("budget").onchange = $("preference").onchange = saveSettings;
 $("model").onchange = () => {
   saveSettings();
-  loadModels();
+  loadModels().catch(() => badge("mode", "Offline"));
 };
 $("newChat").onclick = () => {
   conversation = {};
@@ -35,8 +35,8 @@ $("newChat").onclick = () => {
   revision++;
   say("New chat. Your saved journeys and form are unchanged.");
 };
-async function loadModels() {
-  const { models, default: preferred } = await api("models");
+async function loadModels(status) {
+  const { models, default: preferred } = status || (await api("models"));
   const choice = savedSettings.model || "";
   const selected = choice || preferred;
   const installed = selected !== "rules" && models.includes(selected);

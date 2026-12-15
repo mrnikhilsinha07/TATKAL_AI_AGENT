@@ -85,7 +85,20 @@ def ollama(path, payload=None):
         URL + path, data=body, headers={"Content-Type": "application/json"}
     )
     with local_http.open(request, timeout=12 if body else 1) as response:
-        return json.load(response)
+        data = response.read(1048577)
+        if len(data) > 1048576:
+            raise ValueError("Oversized model response")
+        return json.loads(data)
+
+
+def sensitive(message):
+    return bool(
+        re.search(
+            r"\b(?:password|otp|cvv|card|pin|upi|https?|passphrase|api[ _-]?key)\b|\d{6,}",
+            message,
+            re.I,
+        )
+    )
 
 
 def models():
@@ -100,7 +113,7 @@ def models():
                 and not entry["name"].lower().endswith(("-cloud", ":cloud"))
             }
         )
-    except (HTTPException, OSError, KeyError, TypeError, ValueError):
+    except (HTTPException, OSError, KeyError, TypeError, ValueError, RecursionError):
         return []
 
 
@@ -349,7 +362,14 @@ def interpret(message, model=None, context=None):
             extra = parsed.model_dump(exclude_none=True, exclude={"calls"})
             calls = tuple(c.name for c in parsed.calls) if parsed.calls else TOOLS
             return extra | result, "Ollama", calls
-        except (HTTPException, OSError, KeyError, TypeError, ValueError):
+        except (
+            HTTPException,
+            OSError,
+            KeyError,
+            TypeError,
+            ValueError,
+            RecursionError,
+        ):
             pass
     return result, "Local rules", TOOLS
 

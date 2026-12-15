@@ -187,3 +187,15 @@ window.addEventListener("storage", (e) => {
 });
 window.addEventListener("pagehide", lock);
 lock();
+
+// Clear decrypted records even if an unattended tab stays open.
+let lastInteraction = Date.now();
+for (const event of ["keydown", "pointerdown"])
+  document.addEventListener(event, () => {
+    lastInteraction = Date.now();
+  });
+function checkVaultTimeout() {
+  if (vault && Date.now() - lastInteraction >= 10 * 60 * 1000) lock();
+}
+document.addEventListener("visibilitychange", checkVaultTimeout);
+setInterval(checkVaultTimeout, 15000);

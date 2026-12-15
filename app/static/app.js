@@ -230,7 +230,10 @@ chat.onsubmit = async (e) => {
         : ". Review your journey before saving or using it in the agent.");
     log("Journey draft updated using " + mode);
   } catch (err) {
-    pending.textContent = err.message;
+    pending.textContent =
+      err instanceof TypeError
+        ? "Connection lost. Check the local server and try again."
+        : err.message;
   } finally {
     input.disabled = false;
     input.focus();
@@ -241,7 +244,7 @@ async function statusCheck() {
   try {
     const s = await api("status");
     offset = Date.parse(s.now) - Date.now();
-    await loadModels();
+    await loadModels(s);
   } catch {
     badge("mode", "Offline");
   }

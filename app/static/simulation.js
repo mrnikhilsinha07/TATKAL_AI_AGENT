@@ -231,15 +231,27 @@
       $("decisionsTab").setAttribute("aria-pressed", String(decisions));
       render();
     };
-  let generation = 0;
+  let generation = 0,
+    revisionTag = "";
   async function poll() {
     clearTimeout(timer);
     const token = ++generation;
     try {
-      const data = await api("simulation/runs");
+      const response = await fetch(path, {
+        headers: revisionTag ? { "If-None-Match": revisionTag } : {},
+      });
+      if (token !== generation) return;
+      if (response.status === 304) {
+        if ($("simError").textContent.startsWith("Agent unavailable"))
+          $("simError").textContent = "";
+        return;
+      }
+      if (!response.ok) throw Error("Agent unavailable");
+      const data = await response.json();
       if (token !== generation) return;
       if ($("simError").textContent.startsWith("Agent unavailable"))
         $("simError").textContent = "";
+      revisionTag = response.headers.get("ETag");
       active = data.active;
       latest = data.runs;
       showAnalytics(data.analytics);
@@ -275,6 +287,7 @@
     } catch (e) {
       $("simError").textContent = e.message;
     } finally {
+      revisionTag = "";
       loading = false;
       signature = "";
       await poll();

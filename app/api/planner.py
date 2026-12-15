@@ -1,10 +1,9 @@
 import json
-import os
-import sqlite3
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
+from app.db import connection
 from datetime import date
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Path
 from pydantic import BaseModel, Field, ConfigDict
 
 from app import agent
@@ -16,19 +15,21 @@ router = APIRouter(prefix="/api")
 
 @contextmanager
 def database():
-    with closing(sqlite3.connect(os.getenv("TATKAL_DB", "journey.db"))) as db, db:
+    with connection() as db:
         db.execute(
             """CREATE TABLE IF NOT EXISTS journeys (
             id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT UNIQUE, recency INTEGER DEFAULT 0)"""
         )
+        db.execute("CREATE INDEX IF NOT EXISTS recent ON journeys(recency DESC)")
         # Import the Phase 2 preference in the same transaction.
         db.execute(
             "CREATE TABLE IF NOT EXISTS preferences (id INTEGER PRIMARY KEY, data TEXT)"
         )
-        db.execute(
-            "INSERT OR IGNORE INTO journeys(data) SELECT data FROM preferences WHERE id=1"
-        )
-        db.execute("DELETE FROM preferences WHERE id=1")
+        if db.execute("SELECT 1 FROM preferences WHERE id=1").fetchone():
+            db.execute(
+                "INSERT OR IGNORE INTO journeys(data) SELECT data FROM preferences WHERE id=1"
+            )
+            db.execute("DELETE FROM preferences WHERE id=1")
         yield db
 
 
@@ -75,7 +76,7 @@ def schedule():
 
 
 @router.delete("/journeys/{key}")
-def remove(key: int):
+def remove(key: int = Path(ge=1, le=2**63 - 1)):
     with database() as db:
         if not db.execute("DELETE FROM journeys WHERE id=?", (key,)).rowcount:
             raise HTTPException(404, "Journey already removed")
@@ -89,7 +90,13 @@ def models():
 
 @router.get("/status")
 def status():
-    return {"connected": agent.connected(), "now": now()}
+    installed = agent.models()
+    return {
+        "connected": agent.MODEL in installed,
+        "default": agent.MODEL,
+        "models": installed,
+        "now": now(),
+    }
 
 
 @router.get("/countdown")
@@ -108,6 +115,8 @@ class Request(BaseModel):
 
 @router.post("/chat")
 def chat(request: Request):
+    if agent.sensitive(request.message):
+        raise HTTPException(422, "Use journey details only. Never enter credentials.")
     try:
         return agent.converse(request.message, request.model, request.context)
     except agent.Clarify as error:
